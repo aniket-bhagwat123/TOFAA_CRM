@@ -33,6 +33,11 @@ def save(lead_id: str, body: schemas.SamplesSave, user: CurrentUserDep):
     return ok(service.save(user, lead_id, body), "Samples saved.")
 
 
+@router.post("/{lead_id}/samples/skip")
+def skip(lead_id: str, user: CurrentUserDep):
+    return ok(service.skip(user, lead_id), "Continued without samples.")
+
+
 @router.post("/{lead_id}/samples/send")
 def send(lead_id: str, body: schemas.SamplesSend, user: CurrentUserDep):
     return ok(service.send(user, lead_id, body), "Samples sent.")

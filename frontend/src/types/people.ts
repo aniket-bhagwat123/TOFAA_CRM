@@ -57,7 +57,7 @@ export type HistoryEntry = { id: number; createdAt: string; actorName?: string |
 
 export type PeopleGroup = { id: string; companyId: string; accountName?: string | null; name: string; recipientIds: string[]; count: number; createdAt: string; updatedAt?: string | null };
 
-export type ImportResult = { total: number; created: number; skipped: { row: number; name: string; reason: string }[]; groups: { name: string; added: number; new: boolean }[] };
+export type ImportResult = { total: number; created: number; occasions?: number; events?: number; skipped: { row: number; name: string; reason: string }[]; groups: { name: string; added: number; new: boolean }[] };
 
 export type Banner = {
   id: string; audience: "ALL" | "KAM" | "ADMIN"; title?: string | null; imageUrl?: string | null; sortOrder: number; isActive: boolean;

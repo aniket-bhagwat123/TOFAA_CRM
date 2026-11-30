@@ -61,7 +61,6 @@ def moves_forward(current: str, target: str) -> bool:
 PREREQUISITES: dict[str, tuple[str, str, str | None, str, str]] = {
     "requirement_received": ("moms", "id", None, "mom", "Add the meeting minutes to move here."),
     "quotation_sent": ("quotations", "status", "sent", "quotation", "Send a quotation to move here."),
-    "sampling": ("sample_sends", "id", None, "samples", "Send the samples to the client to move here."),
     "agreement_payment": ("agreements", "prepared_at", None, "agreement", "Prepare the agreement to move here."),
 }
 PREREQUISITES.update({

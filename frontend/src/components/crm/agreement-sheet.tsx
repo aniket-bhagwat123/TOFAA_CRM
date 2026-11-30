@@ -200,7 +200,7 @@ export function AgreementSheet({ target, onClose, onDone }: Props) {
         toast.info("Agreement saved. The custom terms were sent to your manager for approval; download the PDF once they approve.");
         return;
       }
-      await openPdf(`/leads/${target.leadId}/agreement/pdf`);
+      if (await openPdf(`/leads/${target.leadId}/agreement/pdf`)) { void deal.reload(); onDone(); } // now ticked as sent
     } catch (err) {
       toast.error(errorMessage(err));
     } finally { setBusy(null); }

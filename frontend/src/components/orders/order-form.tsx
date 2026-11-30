@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
+import { todayIso } from "@/lib/format";
 import { inr } from "@/lib/money";
 import type { OrderDetail, OrderItemDetail } from "@/types/orders";
 
@@ -118,7 +119,7 @@ export function OrderForm({ order, clients, busy, onCancel, onSubmit }: Props) {
       <Card className="space-y-3 p-5">
         <h2 className="text-base font-semibold text-slate-900">Delivery and billing</h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          {deliveryOpen ? <DatePicker label="Requested Delivery Date" value={delivery} onChange={setDelivery} /> : <InputField label="Requested Delivery Date" disabled value={delivery} onChange={() => undefined} />}
+          {deliveryOpen ? <DatePicker label="Requested Delivery Date" min={todayIso()} value={delivery} onChange={setDelivery} /> : <InputField label="Requested Delivery Date" disabled value={delivery} onChange={() => undefined} />}
           {field("receiverName", "Receiver name", { disabled: !deliveryOpen })}
           {field("receiverPhone", "Receiver phone", { disabled: !deliveryOpen, maxLength: 25 })}
           {field("billingName", "Billing name", { disabled: !deliveryOpen })}

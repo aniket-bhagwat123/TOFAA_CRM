@@ -6,6 +6,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import type { AgreementDeliveryDetails } from "@/types/crm";
+import { todayIso } from "@/lib/format";
 import type { HandoverLocation } from "@/types/orders";
 
 type Place = HandoverLocation & { key: number };
@@ -59,7 +60,7 @@ export function AgreementDelivery({ value, errors, severalPackages, onChange }: 
       </div>
 
       <div className="grid items-start gap-3 sm:grid-cols-2">
-        <DatePicker label="Requested Delivery Date" value={value.expectedDelivery} onChange={(v) => set({ expectedDelivery: v })} />
+        <DatePicker label="Requested Delivery Date" min={todayIso()} value={value.expectedDelivery} onChange={(v) => set({ expectedDelivery: v })} />
         <InputField label="Bulk Advance (%)" type="number" value={value.advancePercent} error={errors.advance} onChange={(e) => set({ advancePercent: e.target.value })} />
         <InputField label="Campaign name" maxLength={200} value={value.campaignName} onChange={(e) => set({ campaignName: e.target.value })} />
         <InputField label="Client type" maxLength={200} placeholder="For example Key Account" value={value.clientType} onChange={(e) => set({ clientType: e.target.value })} />

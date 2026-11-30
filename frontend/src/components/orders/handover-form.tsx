@@ -11,6 +11,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { FileButton } from "@/components/ui/file-button";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
+import { todayIso } from "@/lib/format";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { Handover, HandoverFile, HandoverForm as Values, HandoverItem, HandoverLocation } from "@/types/orders";
 
@@ -45,7 +46,6 @@ function check(form: Values, advance: string): Record<string, string> {
     found.quantities = `Location kits ${open ? "leave too few for the other locations" : `add up to ${given}`}; there are ${form.totalKits} kits.`;
   }
   const s = form.sample;
-  if (s.required == null) found.sample = "Choose Yes or No.";
   if (s.required && (!empty(s.approverName) || s.approvedOn || s.evidence)) {
     if (empty(s.approverName)) found.approver = "Enter who approved it.";
     if (!s.approvedOn) found.approvedOn = "Choose the approval date.";
@@ -148,7 +148,7 @@ export function HandoverForm({ handover, busy, onCancel, onSubmit }: Props) {
       <Card className="space-y-3 p-5">
         <h2 className="text-base font-semibold text-slate-900">Deal details</h2>
         <div className="grid items-start gap-3 sm:grid-cols-2">
-          <DatePicker label="Requested Delivery Date" required error={errors.deadline} value={text(form.expectedDelivery)} onChange={(v) => set({ expectedDelivery: v || null })} />
+          <DatePicker label="Requested Delivery Date" min={todayIso()} required error={errors.deadline} value={text(form.expectedDelivery)} onChange={(v) => set({ expectedDelivery: v || null })} />
           <InputField label="Bulk Advance (%) (optional)" inputMode="decimal" value={advance} error={errors.advance} onChange={(e) => setAdvance(e.target.value.replace(/[^\d.]/g, ""))} />
           <InputField label="Campaign name" maxLength={200} value={text(form.campaignName)} onChange={(e) => set({ campaignName: e.target.value })} />
           <InputField label="Client type" maxLength={200} placeholder="For example Key Account" value={text(form.clientType)} onChange={(e) => set({ clientType: e.target.value })} />
@@ -184,7 +184,7 @@ export function HandoverForm({ handover, busy, onCancel, onSubmit }: Props) {
 
       <Card className="space-y-3 p-5">
         <h2 className="text-base font-semibold text-slate-900">Sample</h2>
-        <SelectField label="Sample Required" required error={errors.sample} placeholder="Choose" value={sample.required == null ? "" : sample.required ? "yes" : "no"}
+        <SelectField label="Sample Required (optional)" placeholder="Not decided" value={sample.required == null ? "" : sample.required ? "yes" : "no"}
           options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} onChange={(e) => set({ sample: { ...sample, required: e.target.value ? e.target.value === "yes" : null } })} />
         {sample.required && (
           <>

@@ -46,7 +46,7 @@ const STEPS: { key: Step; label: string; icon: typeof Factory; done: string; tex
 const VIEW_KEY = "tofaa-orders-layout"; // the table opens first unless the person picks the board
 const SELECT = "h-10 w-full shrink-0 truncate rounded-xl border border-slate-300/80 bg-white px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-44";
 
-/** Deals with a signed agreement or already Won. Their status comes from the OMS and is only shown here. */
+/** Deals handed over from their agreement, or already Won. Their status comes from the OMS and is only shown here. */
 export default function OrdersPage() {
   const user = useAppSelector((s) => s.auth.session?.profile);
   const manager = !!user && isManager(user.role);
@@ -91,7 +91,7 @@ export default function OrdersPage() {
       </div>
       {list.loading && !list.data && (layout === "board" ? <BoardSkeleton /> : <TableSkeleton columns={7} rows={8} />)}
       {list.error && !list.data && <StateView kind="error" message={list.error} onRetry={() => void list.reload()} />}
-      {list.data && list.data.items.length === 0 && <StateView kind="empty" title="No deals" message={q || status || owner ? "Try a different search or filter." : "A deal appears here once its agreement is signed or it is Won."} />}
+      {list.data && list.data.items.length === 0 && <StateView kind="empty" title="No deals" message={q || status || owner ? "Try a different search or filter." : "A deal appears here once its OMS handover starts or it is Won."} />}
 
       {layout === "board" ? (
         <ul className="space-y-3">

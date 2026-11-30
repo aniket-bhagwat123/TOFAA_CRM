@@ -50,8 +50,10 @@ function Heading({ kind, title }: { kind: keyof typeof SECTION; title: string })
 function Panel({ kind, title, children }: { kind: keyof typeof SECTION; title: string; children: ReactNode }) {
   return <Card className="overflow-hidden p-0"><Heading kind={kind} title={title} /><div className="space-y-2.5 p-4">{children}</div></Card>;
 }
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
-  return <dl className="space-y-2 text-sm">{rows.map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="shrink-0 text-slate-500">{label}</dt><dd className="min-w-0 whitespace-pre-line break-words text-right font-medium text-slate-900">{value || "—"}</dd></div>)}</dl>;
+/** Label and value on one row. A `whole` value (an email) is never squeezed beside its label: if it does not fit there,
+ *  it takes the next line to itself, and only breaks when even that is too narrow. */
+function Facts({ rows }: { rows: [label: string, value: ReactNode, whole?: boolean][] }) {
+  return <dl className="space-y-2 text-sm">{rows.map(([label, value, whole]) => <div key={label} className={cn("flex justify-between gap-x-3", whole && "flex-wrap")}><dt className="shrink-0 text-slate-500">{label}</dt><dd className={cn("min-w-0 whitespace-pre-line break-words text-right font-medium text-slate-900", whole && "ml-auto max-w-full [overflow-wrap:anywhere]")}>{value || "—"}</dd></div>)}</dl>;
 }
 
 export default function OrderPage() {
@@ -183,7 +185,7 @@ export default function OrderPage() {
           </Card>
 
           {/* everything about the order, under the full-width items */}
-          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <Panel kind="client" title="Client">
             <div className="flex items-center gap-3">
               <Avatar src={order.contact?.photoUrl} name={order.company.name} size="md" square />
@@ -192,7 +194,7 @@ export default function OrderPage() {
                 <p className="truncate text-xs text-slate-500">{[order.contact?.name, order.contact?.designation].filter(Boolean).join(", ") || "No contact"}</p>
               </div>
             </div>
-            <Facts rows={[["Phone", order.contact?.phone], ["Email", order.contact?.email], ["Sales Owner", order.owner?.fullName], ["Billing name", order.billingName], ["GSTIN", order.billingGstin]]} />
+            <Facts rows={[["Phone", order.contact?.phone], ["Email", order.contact?.email && <a href={`mailto:${order.contact.email}`} className="hover:text-brand hover:underline">{order.contact.email}</a>, true], ["Sales Owner", order.owner?.fullName], ["Billing name", order.billingName], ["GSTIN", order.billingGstin]]} />
             {dealHref && <Link href={dealHref} className="text-sm font-medium text-brand hover:underline">Open the deal</Link>}
           </Panel>
           {order.handover && (

@@ -43,3 +43,22 @@ def test_the_agreement_pdf_renders():
     out = pdf.render(number="A-AB12CD", created=date(2026, 11, 24), lead={"company": {"name": "Apex"}, "contact": {"name": "Vikram"}},
                      details=details, scope_labels=schemas.SCOPE)
     assert out.startswith(b"%PDF-") and len(out) > 2000
+
+
+@pytest.mark.parametrize("stage, row, ticks", [
+    ("agreement_payment", {}, True),
+    ("agreement_payment", {"terms_status": "approved"}, True),
+    ("agreement_payment", {"sent_at": "2027-01-01T10:00:00+05:30"}, False),
+    ("agreement_payment", {"terms_status": "pending"}, False),
+    ("agreement_payment", {"terms_status": "rejected"}, False),
+    ("closed_lost", {}, False),
+])
+def test_downloading_the_pdf_marks_the_agreement_sent_once(monkeypatch, stage, row, ticks):
+    from src.modules.agreements import service
+
+    saved = []
+    monkeypatch.setattr(service, "_upsert", lambda lead_id, **fields: saved.append(fields))
+    monkeypatch.setattr(service, "add_activity", lambda *a, **k: None)
+    service._sent_by_download(type("U", (), {"id": "u"})(), {"id": "d", "stage": stage}, row)
+    assert [list(f) for f in saved] == ([["sent_at"]] if ticks else [])
+

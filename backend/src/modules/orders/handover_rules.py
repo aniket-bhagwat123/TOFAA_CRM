@@ -177,8 +177,6 @@ def problems(order: dict, company_name: str | None, owner: dict | None) -> list[
         elif given > kits or (not all(quantities) and given + sum(1 for q in quantities if not q) > kits):
             out.append("Location quantities leave too few kits for the other locations.")
     sample = order.get("sample") or {}
-    if "required" not in sample or sample.get("required") is None:
-        out.append("Choose Yes or No for Sample Required.")
     approval = [not _blank(sample.get("approver_name")), bool(sample.get("approved_on")), bool(sample.get("evidence"))]
     if any(approval) and not all(approval):
         out.append("A sample approval needs the approver name, the date and the evidence file.")
@@ -200,7 +198,7 @@ def build(order: dict, company: dict, owner: dict, version: int) -> dict:
         "design_brief": {"text": order.get("design_brief"),
                          "reference_files": [f["path"] for f in order.get("reference_files") or []],
                          "logo_files": [f["path"] for f in order.get("logo_files") or []]},
-        "sample": {"required": bool(sample["required"]), "approval": approved},
+        "sample": {"required": bool(sample.get("required")), "approval": approved},  # left unchosen means no sample
         "items": [{"item_ref": i["item_ref"], "product_id": i.get("product_id"), "name": i["name"], "description": i.get("description"),
                    "quantity_per_kit": int(i["quantity_per_kit"]), "is_packaging": bool(i.get("is_packaging")),
                    "photos": i.get("photos") or []} for i in order["handover_items"]],

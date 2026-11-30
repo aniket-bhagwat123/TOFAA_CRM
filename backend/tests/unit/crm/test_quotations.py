@@ -58,6 +58,16 @@ def test_package_validation():
             schemas.QuotationCreate.model_validate(bad)
 
 
+def test_a_quotation_needs_an_item_in_every_requirement_but_no_photos():
+    pkg = {"name": "Gift", "unitPrice": 1, "quantity": 1}
+    with_item = {**pkg, "items": [{"name": "Pen"}]}
+    assert schemas.QuotationRequest.model_validate({"packages": [with_item]}).packages[0].photos == []
+    for bad in ([pkg], [{**pkg, "items": []}], [with_item, pkg]):
+        with pytest.raises(ValidationError, match="at least one item"):
+            schemas.QuotationRequest.model_validate({"packages": bad})
+    assert schemas.QuotationCreate.model_validate({"packages": [pkg]})  # a repeat order of an old quotation
+
+
 def test_photos_must_belong_to_the_lead():
     good = schemas.PackageIn(name="A", unit_price=D("1"), quantity=D("1"), photos=["lead-1/x.jpg"])
     service._check_photo_paths("lead-1", [good])

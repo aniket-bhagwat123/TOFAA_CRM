@@ -45,7 +45,8 @@ type Props = { target: LeadTarget | null; onClose: () => void; onDone: () => voi
 
 /**
  * Sampling: sample images and files for each item, sent to the client as secure links (WhatsApp or email).
- * Sending is the action that moves the lead to Sampling.
+ * Everything here is optional. With files, sending them moves the lead to Sampling; without any, the lead can
+ * simply continue.
  */
 export function SamplingSheet({ target, onClose, onDone }: Props) {
   const deal = useApi<DealData>(target ? `/leads/${target.leadId}/deal` : null);
@@ -53,7 +54,7 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
   const [channel, setChannel] = useState<"whatsapp" | "email">("whatsapp");
   const [message, setMessage] = useState("");
   const [follow, setFollow] = useState(nextBusinessDayIso());
-  const [busy, setBusy] = useState<"save" | "send" | null>(null);
+  const [busy, setBusy] = useState<"save" | "send" | "skip" | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const loadedFor = useRef<string | null>(null);
 
@@ -105,14 +106,10 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
     }));
   }
 
-  /** Checks the list and saves it. Returns false when something needs fixing. */
+  /** Saves the list; nothing in it is mandatory. Returns false while files are still uploading. */
   async function persist(): Promise<boolean> {
     if (!target) return false;
-    const e: Record<string, string> = {};
     const kept = items.filter((d) => d.itemName.trim() || d.files.length || d.description.trim());
-    kept.forEach((d, n) => { if (!d.itemName.trim()) e[`item-${d.key}`] = `Item ${n + 1} needs a name`; });
-    setErrors(e);
-    if (Object.keys(e).length) return false;
     if (uploading) { toast.info("Wait for the files to finish uploading"); return false; }
     await apiClient.put(`/leads/${target.leadId}/samples`, {
       items: kept.map((d) => ({
@@ -134,14 +131,29 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
     }
   }
 
+  /** No samples: keep whatever was typed and move the lead on. Nothing goes to the client. */
+  async function skip() {
+    if (!target) return;
+    setBusy("skip");
+    try {
+      if (!(await persist())) return;
+      const res = await apiClient.post<{ moved: boolean }>(`/leads/${target.leadId}/samples/skip`);
+      toast.success(res.data.moved ? "Moved to Sampling without samples" : "Saved");
+      onDone();
+      onClose();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function send() {
     if (!target) return;
-    if (!fileCount) { setErrors((e) => ({ ...e, samples: "Upload at least one sample file to send" })); return; }
-    if (!follow) { setErrors((e) => ({ ...e, nextFollowUp: "Pick the next follow-up date" })); return; }
     setBusy("send");
     try {
       if (!(await persist())) return;
-      const res = await apiClient.post<{ mode: string; url?: string }>(`/leads/${target.leadId}/samples/send`, { channel, nextFollowUp: follow, message: message.trim() || null });
+      const res = await apiClient.post<{ mode: string; url?: string }>(`/leads/${target.leadId}/samples/send`, { channel, nextFollowUp: follow || null, message: message.trim() || null });
       if (res.data.mode === "click_to_chat" && res.data.url) {
         window.open(res.data.url, "_blank", "noopener");
         toast.success("WhatsApp opened with the sample links. Moved to Sampling.");
@@ -187,7 +199,7 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {lastSent ? `Last sent by ${lastSent.channel} on ${new Date(lastSent.sentAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}. ` : ""}
-                  Upload sample images and files for each item, then send them to the client.
+                  Optional: add sample images or files to send them to the client. No samples? Continue without them.
                 </p>
               </div>
               <button type="button" className={OUTLINE_BTN} onClick={() => setItems((all) => [...all, blank()])}>
@@ -209,7 +221,7 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
             {errors.samples && <p role="alert" className="text-xs font-medium text-red-600">{errors.samples}</p>}
           </section>
 
-          <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
+          {fileCount > 0 && <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5">
             <h3 className="text-sm font-semibold text-slate-800">Send to the client</h3>
             <div className="flex flex-col gap-2 sm:flex-row">
               {option("whatsapp", "WhatsApp", target?.phone ? "Message with the sample links" : "No phone number on this lead", MessageCircle, !target?.phone)}
@@ -217,14 +229,15 @@ export function SamplingSheet({ target, onClose, onDone }: Props) {
             </div>
             {errors.channel && <p role="alert" className="text-xs font-medium text-red-600">{errors.channel}</p>}
             <TextareaField label="Message (optional)" rows={2} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Add a line for the client" />
-            <DateChips label="Next follow-up" required value={follow} onChange={(v) => { setFollow(v); setErrors((e) => ({ ...e, nextFollowUp: "" })); }} error={errors.nextFollowUp} />
-          </section>
+            <DateChips label="Next follow-up (optional)" value={follow} onChange={(v) => { setFollow(v); setErrors((e) => ({ ...e, nextFollowUp: "" })); }} error={errors.nextFollowUp} />
+          </section>}
 
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="secondary" onClick={save} loading={busy === "save"} disabled={!!busy || uploading} className="sm:flex-1">Save</Button>
-            <Button onClick={send} loading={busy === "send"} disabled={!!busy || uploading} className="sm:flex-[2]">
-              {uploading ? "Uploading files…" : `Send ${fileCount ? `${fileCount} ${fileCount === 1 ? "file" : "files"} ` : ""}to client`}
-            </Button>
+            <Button variant="secondary" onClick={save} loading={busy === "save"} disabled={!!busy || uploading} className="sm:flex-1">{uploading ? "Uploading files…" : "Save"}</Button>
+            {fileCount === 0 && <Button onClick={skip} loading={busy === "skip"} disabled={!!busy || uploading} className="sm:flex-[2]">Continue without samples</Button>}
+            {fileCount > 0 && <Button onClick={send} loading={busy === "send"} disabled={!!busy || uploading} className="sm:flex-[2]">
+              {uploading ? "Uploading files…" : `Send ${fileCount} ${fileCount === 1 ? "file" : "files"} to client`}
+            </Button>}
           </div>
         </div>
       )}
@@ -264,7 +277,7 @@ function ItemCard({ index, item, error, onPatch, onRemove, onUpload }: CardProps
       </div>
 
       <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <InputField hideLabel label={`Item ${no} name`} placeholder="Item name" value={item.itemName} onChange={(e) => onPatch(() => ({ itemName: e.target.value }))} className={CELL} />
+        <InputField hideLabel label={`Item ${no} name`} placeholder="Item name (optional)" value={item.itemName} onChange={(e) => onPatch(() => ({ itemName: e.target.value }))} className={CELL} />
         <InputField hideLabel label={`Item ${no} description`} placeholder="Description (optional)" value={item.description} onChange={(e) => onPatch(() => ({ description: e.target.value }))} className={CELL} />
       </div>
 

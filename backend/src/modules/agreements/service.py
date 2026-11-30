@@ -250,7 +250,20 @@ def make_pdf(user: Profile, lead_id: str) -> tuple[bytes, str]:
 
     photos = _photo_bytes([{"photo_paths": pdf.photo_paths(p)} for p in details.get("packages") or []])
     data = pdf.render(number=number, created=today_ist(), lead=lead, details=details, scope_labels=schemas.SCOPE, photos=photos)
+    _sent_by_download(user, lead, rows[0])
     return data, number
+
+
+def _sent_by_download(user: Profile, lead: dict, row: dict) -> None:
+    """Downloading the PDF ticks "Agreement sent", once. Not for a closed lead, nor while custom terms are unapproved
+    (a manager may read that PDF, but it cannot go to the client)."""
+    if row.get("sent_at") or lead["stage"] in CLOSED or row.get("terms_status") in ("pending", "rejected"):
+        return
+    try:
+        _upsert(lead["id"], sent_at=now_ist().isoformat())
+        add_activity(lead["id"], user.id, "agreement", outcome="sent", note="Agreement marked as sent: PDF downloaded")
+    except Exception:  # noqa: BLE001 - the download matters more than the tick
+        log.warning("could not mark the agreement as sent", exc_info=True)
 
 
 def mark_sent(user: Profile, lead_id: str) -> dict:
@@ -263,7 +276,7 @@ def mark_sent(user: Profile, lead_id: str) -> dict:
 
 
 def upload_signed(user: Profile, lead_id: str, data: bytes, filename: str | None) -> dict:
-    """The client's signed copy. It marks the agreement signed, which is what lets the OMS handover start."""
+    """The client's signed copy. Optional: it marks the agreement signed, and nothing waits for it."""
     lead = leads.get_lead_row(user, lead_id)
     if lead["stage"] == "closed_lost":
         raise AppError("This lead is closed.")

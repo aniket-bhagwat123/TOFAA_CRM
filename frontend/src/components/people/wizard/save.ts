@@ -2,7 +2,9 @@ import { todayIso } from "@/lib/format";
 import { errorData, statusOf } from "@/lib/api-errors";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { Duplicate, PeopleGroup, Person, PersonAddress, PersonPreferences } from "@/types/people";
-import { type Address, blankAddress, EMPTY, isBlank, normaliseMobile, occasionLabel, type Occasion, type WizardData } from "./types";
+import { clientEvents } from "@/features/people/events";
+import type { OsEvent } from "@/types/os-modules";
+import { type Address, blankAddress, EMPTY, isBlank, normaliseMobile, OCCASION_TYPES, occasionLabel, type Occasion, type WizardData } from "./types";
 
 export type SaveResult = { id: string; name: string; /** Parts that could not be saved. The person exists. */ warnings: { section: string; message: string }[] };
 /** The API says "this person may already exist" with the possible matches. */
@@ -50,9 +52,19 @@ async function sendPhoto(id: string, photo: File) {
   await apiClient.put(`/people/${id}/photo`, form, { timeout: 60_000 });
 }
 
+const eventBody = (o: Occasion) => ({ name: occasionLabel(o), day: o.date, description: clean(o.notes), repeatAnnually: o.repeatAnnually, occasionType: o.type });
+const isSavedEvent = (o: Occasion) => o.key.startsWith("event:");
+const eventId = (o: Occasion) => o.key.slice("event:".length);
+
+/** An event as the Occasions step shows it. */
+function asOccasion(e: OsEvent): Occasion {
+  const type = OCCASION_TYPES.find((t) => t !== "Custom" && t === e.eventName) ?? "Custom";
+  return { key: `event:${e.id}`, type, name: type === "Custom" ? e.eventName : "", date: e.eventDate, repeatAnnually: e.repeatAnnually, notes: e.description ?? e.notes ?? "" };
+}
+
 /** An event lives in Gifting OS, which copies a new person a moment after the CRM saves them: try a few times. */
 async function addEvent(companyId: string, recipientId: string, o: Occasion) {
-  const body = { recipientId, name: occasionLabel(o), day: o.date, description: clean(o.notes), repeatAnnually: o.repeatAnnually };
+  const body = { recipientId, ...eventBody(o) };
   for (let attempt = 0; ; attempt++) {
     try { return await apiClient.post(`/os/${companyId}/events`, body); } catch (e) {
       if (statusOf(e) !== 404 || attempt >= 3) throw e;
@@ -92,10 +104,11 @@ export async function saveNew(data: WizardData, photo: File | null): Promise<Sav
 
 /** Fill every step with what the person already has. */
 export async function loadForEdit(person: Person): Promise<WizardData> {
-  const [addresses, prefs, groups] = await Promise.all([
+  const [addresses, prefs, groups, events] = await Promise.all([
     apiClient.get<PersonAddress[]>(`/people/${person.id}/addresses`).then((r) => r.data),
     apiClient.get<PersonPreferences>(`/people/${person.id}/preferences`).then((r) => r.data),
     apiClient.get<PeopleGroup[]>("/people-groups", { params: { companyId: person.companyId } }).then((r) => r.data),
+    clientEvents(person.companyId).catch(() => []), // not linked to Gifting OS: no events to show
   ]);
   const text = (v: unknown) => (v == null ? "" : String(v));
   const slot = (label: "PERMANENT" | "CURRENT"): Address => {
@@ -105,6 +118,7 @@ export async function loadForEdit(person: Person): Promise<WizardData> {
   const occasions: Occasion[] = [
     ...(person.dateOfBirth ? [{ key: "dob", type: "Birthday", name: "", date: person.dateOfBirth, repeatAnnually: true, notes: "" }] : []),
     ...(person.anniversaryDate ? [{ key: "anniversary", type: "Anniversary", name: "", date: person.anniversaryDate, repeatAnnually: true, notes: "" }] : []),
+    ...events.filter((e) => e.recipientId === person.id).map(asOccasion),
   ];
   return {
     ...EMPTY,
@@ -145,6 +159,13 @@ export async function saveEdit(person: Person, data: WizardData, original: Wizar
   if (data.newGroupName.trim()) await attempt(`Group: ${data.newGroupName.trim()}`, () => apiClient.post("/people-groups", { companyId: person.companyId, name: data.newGroupName.trim(), recipientIds: [person.id] }));
   const known = new Set(["dob", "anniversary"]);
   const birth = data.occasions.find(isBirth), anniversary = data.occasions.find(isAnniversary);
-  for (const o of data.occasions.filter((x) => x !== birth && x !== anniversary && !known.has(x.key))) await attempt(`Occasion: ${occasionLabel(o)}`, () => addEvent(person.companyId, person.id, o));
+  for (const o of data.occasions.filter((x) => x !== birth && x !== anniversary && !known.has(x.key))) {
+    const before = original.occasions.find((x) => x.key === o.key);
+    if (!isSavedEvent(o)) await attempt(`Occasion: ${occasionLabel(o)}`, () => addEvent(person.companyId, person.id, o));
+    else if (JSON.stringify(o) !== JSON.stringify(before)) await attempt(`Occasion: ${occasionLabel(o)}`, () => apiClient.patch(`/os/${person.companyId}/events/${eventId(o)}`, eventBody(o)));
+  }
+  for (const o of original.occasions.filter((x) => isSavedEvent(x) && !data.occasions.some((n) => n.key === x.key))) {
+    await attempt(`Occasion: ${occasionLabel(o)}`, () => apiClient.delete(`/os/${person.companyId}/events/${eventId(o)}`));
+  }
   return { id: saved.id, name: saved.name, warnings };
 }

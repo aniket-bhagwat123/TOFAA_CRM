@@ -25,14 +25,14 @@ GST, transport charges, billing name, GSTIN or internal notes.
 | Handover | `HO-YYYY-####`, at first submit; the same across versions | CRM |
 | Order | `TOF-ORD-YYYY-#####` (`oms_order_number`) | OMS |
 
-The CRM has Deals, not Orders. **When the OMS first sends a status with its `oms_order_number` (any stage except
-`cancelled`), the deal is marked Won**, valued at the agreement total.
+The CRM has Deals, not Orders. **A deal is marked Won when its handover is approved**, valued at the agreement total.
+(If that did not happen, the first OMS status with an `oms_order_number`, any stage except `cancelled`, marks it Won.)
 
 ## 2. Flow
 
 ```
 CRM                                                   OMS
-Agreement signed
+Agreement prepared (signed copy optional)
 KAM prepares the handover        (draft)
 KAM sends it for approval        (pending_approval)
 Sales Manager approves           (approved, v1)  ---> reads it (GET)
@@ -98,6 +98,7 @@ The last approved version. While an edit waits for approval, the earlier version
 | `items[].product_id` | `null` for custom items; OMS Procurement links it |
 | `items[].item_ref`, `delivery_locations[].location_ref` | Stay the same across versions |
 | `delivery_locations[].quantity` | May be `null`. When every location has one, they add up to `total_kits` |
+| `sample.required` | Optional in the CRM: `false` when the KAM left it unchosen |
 | `sample.approval` | `null` until the client approved the sample |
 | `delivery_deadline` | The date asked for. Ops confirms it in the OMS and can send it back (`confirmed_delivery_deadline`) |
 | File links | Signed, valid for at least 10 minutes. Download the files; read the handover again for new links. |
@@ -203,7 +204,7 @@ needs approval again.
 
 | Action | Who | Where |
 |---|---|---|
-| Start (needs a signed agreement; or open an existing deal) | KAM, manager, admin | Lead page, Deals |
+| Start (needs a prepared agreement with approved terms; or open an existing deal) | KAM, manager, admin | Lead page, Deals |
 | Prepare, send for approval, cancel | KAM (own clients), manager, admin | Deal page |
 | Approve or reject | Sales Manager, admin | Approvals, deal page |
 
@@ -213,7 +214,7 @@ CRM-only endpoints (signed-in users, camelCase): `POST /orders/handover/from-lea
 - Changing the delivery date or instructions on the order also returns the handover to draft.
 - A deal the OMS has seen cannot be deleted: cancel its handover.
 - The status comes only from the OMS. The CRM has no manual status buttons and no manual creation of deals.
-- The deal is marked Won when the OMS sends its Order number, not when the payment status changes.
+- The deal is marked Won when its handover is approved, not when the payment status changes.
 
 ## 7. Setup (TOFAA)
 

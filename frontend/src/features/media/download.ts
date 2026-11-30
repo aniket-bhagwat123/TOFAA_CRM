@@ -32,14 +32,16 @@ export async function downloadFile(path: string, params: Record<string, unknown>
   }
 }
 
-/** Fetch a file the API protects (it needs the sign-in token) and open it in a new tab. */
+/** Fetch a file the API protects (it needs the sign-in token) and open it in a new tab. True once it arrived. */
 export async function openPdf(path: string) {
   try {
     const res = await apiClient.get<Blob>(path, { responseType: "blob" });
     const url = URL.createObjectURL(new Blob([res.data as unknown as BlobPart], { type: "application/pdf" }));
     window.open(url, "_blank", "noopener");
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return true;
   } catch (e) {
     await blobError(e, "Could not open the PDF.");
+    return false;
   }
 }

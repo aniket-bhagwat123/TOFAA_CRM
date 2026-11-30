@@ -57,6 +57,13 @@ def test_a_complete_handover_has_no_problems_and_incomplete_ones_say_why():
     Handover.model_validate({**rules.with_links(published, {}), "status": "approved", "updated_at": "2027-01-01T00:00:00Z"})
 
 
+@pytest.mark.parametrize("sample", [None, {}, {"required": None}])
+def test_sample_is_optional_and_unchosen_reads_as_no_sample(sample):
+    order = {**ORDER, "sample": sample}
+    assert rules.problems(order, "Client Pvt Ltd", OWNER) == []
+    assert rules.build(order, order["company"], OWNER, 1)["sample"] == {"required": False, "approval": None}
+
+
 def test_what_oms_reads_has_the_contract_shape_and_no_money():
     out = rules.with_links(PUBLISHED, {"o/a.jpg": "https://files/a"})
     Handover.model_validate({**out, "status": "approved", "updated_at": "2027-01-01T00:00:00Z"})
@@ -174,6 +181,16 @@ def test_only_a_manager_approves_and_approval_publishes_the_next_version(world):
     patch = db.writes[0][1]
     assert patch["handover_version"] == 2 and patch["published"]["version"] == 2 and patch["published_status"] == "approved"
     assert moved == ["ready"]
+
+
+@pytest.mark.parametrize("approve, won", [(True, ["o"]), (False, [])])
+def test_approving_the_handover_wins_the_deal_and_rejecting_does_not(world, monkeypatch, approve, won):
+    row, _, _, _, _ = world
+    marked = []
+    monkeypatch.setattr(handover, "_mark_won", lambda order, number=None: marked.append(order["id"]))
+    row |= {"handover_status": "pending_approval", "handover_submitted_at": "2027-01-01T10:00:00+05:30", "handover_version": 0}
+    handover.decide(MANAGER, "o", approve, 0, "2027-01-01T04:30:00Z", None if approve else "Wrong address")
+    assert marked == won
 
 
 def test_an_edit_needs_approval_again_but_oms_keeps_the_approved_version(world):
@@ -438,3 +455,35 @@ def test_a_deal_is_won_once_with_the_agreement_total(monkeypatch, stage, expecte
     assert len(writes) == expected and len(closed) == expected * 2
     if expected:
         assert writes[0]["stage"] == "closed_won" and writes[0]["paid_amount"] == 236000
+
+
+@pytest.mark.parametrize("agreement, error", [
+    (None, "Prepare the agreement"),
+    ({"details": {"packages": []}, "terms_status": "pending"}, "not approved"),
+    ({"details": {"packages": []}, "terms_status": "rejected"}, "not approved"),
+    ({"details": {"packages": []}, "terms_status": "approved", "signed_at": None}, None),
+    ({"signed_at": "2027-01-01T10:00:00+05:30"}, None),
+])
+def test_the_handover_starts_without_a_signed_copy(monkeypatch, agreement, error):
+    from src.modules.leads import service as leads
+
+    tables = {"agreements": [agreement] if agreement else [], "orders": [{"id": "o", "deleted_at": None}]}
+
+    class Query:
+        def __init__(self, name):
+            self.name = name
+
+        def __getattr__(self, _):
+            return lambda *a, **k: self
+
+        def execute(self):
+            return type("R", (), {"data": tables[self.name]})()
+
+    monkeypatch.setattr(handover, "require_ready", lambda: None)
+    monkeypatch.setattr(handover, "get_service_client", lambda: type("Db", (), {"table": lambda self, n: Query(n)})())
+    monkeypatch.setattr(leads, "get_lead_row", lambda user, i: {"id": i, "stage": "agreement_payment"})
+    if error:
+        with pytest.raises(ConflictError, match=error):
+            handover.start(KAM, "d")
+    else:
+        assert handover.start(KAM, "d") == {"order_id": "o"}

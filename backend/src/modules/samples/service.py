@@ -5,7 +5,7 @@ from html import escape
 
 from src.core.audit import write_audit
 from src.core.config import settings
-from src.core.dates import now_ist, today_ist
+from src.core.dates import next_business_day, now_ist, today_ist
 from src.core.documents import checked_document
 from src.core.email import send_email
 from src.core.errors import AppError
@@ -95,7 +95,7 @@ def save(user: Profile, lead_id: str, body: schemas.SamplesSave) -> dict:
     now = now_ist().isoformat()
     rows = [
         {
-            "lead_id": lead_id, "position": n, "package_name": it.package_name or None, "item_name": it.item_name,
+            "lead_id": lead_id, "position": n, "package_name": it.package_name or None, "item_name": it.item_name or f"Item {n}",
             "description": it.description or None, "files": [f.model_dump() for f in it.files], "created_by": user.id, "updated_at": now,
         }
         for n, it in enumerate(body.items, 1)
@@ -110,6 +110,16 @@ def save(user: Profile, lead_id: str, body: schemas.SamplesSave) -> dict:
         raise
     write_audit(user.id, "save", "lead_samples", lead_id, {"items": len(rows)})
     return state(lead_id)
+
+
+# --- no samples --------------------------------------------------------------------------------------------------------
+
+def skip(user: Profile, lead_id: str) -> dict:
+    """Move on to the Sampling stage without sending anything: not every deal has samples. Nothing goes to the
+    client, and a lead already at or past Sampling stays where it is."""
+    lead = _open_lead(user, lead_id)
+    moved = leads.auto_advance(lead, "sampling", user.id, "Continued without samples")
+    return {"moved": moved}
 
 
 # --- send --------------------------------------------------------------------------------------------------------------
@@ -158,7 +168,8 @@ def message_html(contact_name: str, company: str, links, note: str | None) -> st
 
 def send(user: Profile, lead_id: str, body: schemas.SamplesSend) -> dict:
     lead = _open_lead(user, lead_id)
-    if body.next_follow_up < today_ist():
+    follow_up = body.next_follow_up or next_business_day()
+    if follow_up < today_ist():
         raise AppError("Pick a follow-up date from today onwards.", {"errors": [{"field": "nextFollowUp", "message": "Pick a date from today onwards."}]}, 422)
     contact = lead["contact"]
     if body.channel == "whatsapp" and not contact.get("phone"):
@@ -201,7 +212,7 @@ def send(user: Profile, lead_id: str, body: schemas.SamplesSend) -> dict:
             note=f"Samples sent by {body.channel}: {len(links)} {'item' if len(links) == 1 else 'items'}, {file_count} {'file' if file_count == 1 else 'files'}",
             meta={"channel": body.channel, "items": len(links), "files": file_count},
         ),
-        lambda: tasks.set_next_action(lead_id, lead["owner_id"], body.next_follow_up),
+        lambda: tasks.set_next_action(lead_id, lead["owner_id"], follow_up),
     )
     leads.auto_advance(lead, "sampling", user.id, "Samples sent")
     write_audit(user.id, "send", "lead_samples", lead_id, {"channel": body.channel, "items": len(links), "files": file_count})

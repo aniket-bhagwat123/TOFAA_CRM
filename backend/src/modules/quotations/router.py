@@ -32,7 +32,7 @@ def update_template(template_id: str, body: schemas.TemplateIn):
 
 
 @router.post("/leads/{lead_id}/quotations", status_code=201)
-def create_quotation(lead_id: str, body: schemas.QuotationCreate, user: CurrentUserDep):
+def create_quotation(lead_id: str, body: schemas.QuotationRequest, user: CurrentUserDep):
     q = service.create_quotation(user, lead_id, body)
     msg = "Sent for approval: the discount is above your limit." if q["needs_approval"] else "Quotation ready."
     return ok(q, msg)

@@ -46,7 +46,7 @@ export function ImportSheet({ open, accounts, defaultCompanyId, onClose, onDone 
       {result ? (
         <div className="space-y-4">
           <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
-            <CheckCircle2 className="h-5 w-5" />{result.created} of {result.total} added{result.skipped.length ? `, ${result.skipped.length} skipped` : ""}.
+            <CheckCircle2 className="h-5 w-5" />{result.created} of {result.total} added{result.occasions ? `, ${result.occasions} occasion${result.occasions === 1 ? "" : "s"} added to saved people` : ""}{result.events ? `, ${result.events} on the calendar` : ""}{result.skipped.length ? `, ${result.skipped.length} skipped` : ""}.
           </p>
           {result.groups.length > 0 && <p className="text-sm text-slate-600">Groups: {result.groups.map((g) => `${g.name} (+${g.added}${g.new ? ", new" : ""})`).join(", ")}</p>}
           {result.skipped.length > 0 && (
@@ -65,7 +65,7 @@ export function ImportSheet({ open, accounts, defaultCompanyId, onClose, onDone 
         <div className="space-y-4">
           <ol className="space-y-1 text-sm text-slate-600">
             <li>1. Download the template and fill one person per row (Name and Mobile Number are needed).</li>
-            <li>2. Upload it here. People already in this client (same mobile or email) are skipped.</li>
+            <li>2. Upload it here. Someone already saved (same mobile) gets the row&apos;s new Gifting Occasion; an Occasion Date puts it on the Gift Calendar.</li>
           </ol>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => void downloadFile("/people/template", { format: "xlsx" }, "people-import-template.xlsx")}><Download className="h-4 w-4" />Template (.xlsx)</Button>

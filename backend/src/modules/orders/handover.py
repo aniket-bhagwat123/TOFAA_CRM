@@ -177,7 +177,8 @@ def get(user: Profile, order_id: str) -> dict:
 
 
 def start(user: Profile, lead_id: str) -> dict:
-    """Begin the handover of a deal whose agreement is signed. The order is made now if the deal has none yet."""
+    """Begin the handover of a deal whose agreement is prepared (a signed copy is optional). The order is made now if
+    the deal has none yet."""
     require_ready()
     from src.modules.leads import service as leads
 
@@ -185,9 +186,12 @@ def start(user: Profile, lead_id: str) -> dict:
     if lead["stage"] == "closed_lost":
         raise ConflictError("This deal is lost.")
     db = get_service_client()
-    signed = db.table("agreements").select("signed_at").eq("lead_id", lead_id).limit(1).execute().data
-    if not signed or not signed[0].get("signed_at"):
-        raise ConflictError("Upload the signed agreement first. The handover starts once it is signed.")
+    found = db.table("agreements").select("*").eq("lead_id", lead_id).limit(1).execute().data
+    agreement = found[0] if found else {}
+    if not agreement.get("details") and not agreement.get("signed_at"):
+        raise ConflictError("Prepare the agreement first. The handover starts from it.")
+    if agreement.get("terms_status") in ("pending", "rejected"):
+        raise ConflictError("The custom contract terms are not approved yet.")
     rows = db.table("orders").select("id,deleted_at").eq("lead_id", lead_id).limit(1).execute().data
     if rows and rows[0].get("deleted_at"):
         raise ConflictError("This deal was deleted.")
@@ -200,7 +204,7 @@ def start(user: Profile, lead_id: str) -> dict:
         rows = db.table("orders").upsert(values, on_conflict="lead_id", ignore_duplicates=True).execute().data
         rows = rows or db.table("orders").select("id").eq("lead_id", lead_id).limit(1).execute().data
         add_activity(lead_id, user.id, "order", outcome="new", note="OMS handover started")
-        write_audit(user.id, "create", "orders", rows[0]["id"], {"from": "signed agreement", "lead": lead_id})
+        write_audit(user.id, "create", "orders", rows[0]["id"], {"from": "agreement", "lead": lead_id})
         cache.clear()
     return {"order_id": rows[0]["id"]}
 
@@ -336,6 +340,11 @@ def decide(user: Profile, order_id: str, approve: bool, version: int, submitted_
                        "published_status": "approved", "published_at": now})
         if order["status"] in ("new", "rejected"):
             flow.move({**order}, "ready", actor_id=user.id, note="Handover approved")
+        try:  # an approved handover wins the deal, and the company becomes a client
+            _mark_won(order)
+        except Exception:  # noqa: BLE001 - the approval is saved; the first OMS update tries again
+            log.exception("could not mark the deal as won")
+        cache.clear()
     add_activity(order["lead_id"], user.id, "order", outcome="handover_approved" if approve else "handover_rejected",
                  note=f"Deal {flow.rules.number(order)}: handover {'approved' if approve else 'rejected'}" + (f": {note}" if note else ""))
     owner_id = (_owner(order) or {}).get("id")
@@ -398,9 +407,9 @@ def list_published(status: str | None, updated_since, page: int, limit: int) -> 
     return {"items": public(res.data), "page": page, "limit": limit, "total": res.count or 0}
 
 
-def _mark_won(row: dict, oms_order_number: str) -> None:
-    """The OMS has made the Order (it sent its TOF-ORD number): the deal is Won, once. The won value is the agreement
-    total. A deal already closed is left as it is."""
+def _mark_won(row: dict, oms_order_number: str | None = None) -> None:
+    """The handover is approved (or, failing that, the OMS has made the Order): the deal is Won, once. The won value is
+    the agreement total. A deal already closed is left as it is."""
     from src.modules.clients.service import on_deal_won  # local import: clients imports quotations and leads
     from src.modules.tasks import service as tasks
 
@@ -419,8 +428,8 @@ def _mark_won(row: dict, oms_order_number: str) -> None:
     if value:
         patch["paid_amount"] = float(value)  # the column targets and reports count a won deal by
     if not db.table("leads").update(patch).eq("id", lead_id).eq("stage", lead["stage"]).execute().data:
-        return  # it moved just now: the next OMS message tries again
-    note = f"OMS created Order {oms_order_number}"
+        return  # it moved just now: the next approval or OMS message tries again
+    note = f"OMS created Order {oms_order_number}" if oms_order_number else "Handover approved"
     tasks.close_open_tasks(lead_id, "won")
     add_activity(lead_id, None, "stage_change", note=note, meta={"from": lead["stage"], "to": "closed_won", "auto": True})
     if lead.get("owner_id"):

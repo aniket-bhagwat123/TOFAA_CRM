@@ -206,7 +206,7 @@ export const OccasionsStep = forwardRef<OccasionsHandle, { items: Occasion[]; ed
     useImperativeHandle(ref, () => ({ trySave: save }));
     return (
       <>
-        {editing && <p className="mb-3 rounded-xl bg-slate-50 px-4 py-2.5 text-xs text-slate-500">Birthday and anniversary are changed here. This person&apos;s other events are on the Events page.</p>}
+        {editing && <p className="mb-3 rounded-xl bg-slate-50 px-4 py-2.5 text-xs text-slate-500">Add, change or remove this person&apos;s occasions here.</p>}
         <div className="space-y-2.5">
           {items.map((item) => (
             <div key={item.key} className={cn(BOX, "flex flex-wrap items-center justify-between gap-3")}>

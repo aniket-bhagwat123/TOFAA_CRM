@@ -25,7 +25,7 @@ export type OverviewItem = Of & {
 export type OsCalendar = { items: OverviewItem[]; counts: Record<string, number>; pagination: Paged<never>["pagination"]; actionsEnabled: boolean };
 
 export type Occasion = Of & { id: string; tenantId?: string | null; occasionName: string; occasionDate?: string | null; description?: string | null; repeatAnnually: boolean; isActive: boolean; category?: string | null; priority?: Priority; notes?: string | null };
-export type OsEvent = Of & { id: string; recipientId?: string | null; recipientName?: string | null; eventName: string; eventDate: string; description?: string | null; repeatAnnually: boolean; isActive: boolean };
+export type OsEvent = Of & { id: string; recipientId?: string | null; recipientName?: string | null; eventName: string; eventDate: string; description?: string | null; repeatAnnually: boolean; isActive: boolean; occasionType?: string | null; notes?: string | null; participantIds?: string[] };
 export type GiftIdea = { id: string; occasion: string; giftIdea: string; category?: string | null; giftTo: string[]; startDate?: string | null; endDate?: string | null; dateLabel?: string | null; isActive: boolean };
 
 export type Occasions = Paged<Occasion>;

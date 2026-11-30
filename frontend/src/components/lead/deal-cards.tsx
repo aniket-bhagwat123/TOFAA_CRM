@@ -242,6 +242,8 @@ export function AgreementCard({ lead, deal, closed, onPrepare, onReload }: { lea
   const ag = deal?.agreement;
   const paid = ag?.omsPaymentStatus === "success"; // payment is approved in OMS; the CRM only shows it
   const router = useRouter();
+  // The signed copy is optional: the handover only needs the agreement, with any custom terms approved.
+  const canHandover = !!(ag?.details || ag?.signedAt) && ag?.termsStatus !== "pending" && ag?.termsStatus !== "rejected";
 
   async function startHandover() {
     setBusy(true);
@@ -285,10 +287,10 @@ export function AgreementCard({ lead, deal, closed, onPrepare, onReload }: { lea
     <CardShell
       icon={FileSignature}
       title="Agreement"
-      subtitle={ag?.details ? `Prepared · ${inr(ag.totalAmount ?? 0)}${ag.termsStatus === "pending" ? " · terms waiting for approval" : ag.termsStatus === "rejected" ? " · terms rejected" : ""}` : "Prepared, sent, signed"}
+      subtitle={ag?.details ? `Prepared · ${inr(ag.totalAmount ?? 0)}${ag.termsStatus === "pending" ? " · terms waiting for approval" : ag.termsStatus === "rejected" ? " · terms rejected" : ""}` : "Prepared and sent; signed copy optional"}
       action={
         <div className="flex items-center gap-1.5">
-          {ag?.details && <Button variant="ghost" className="min-h-8 px-2.5 py-1 text-xs" onClick={() => void openPdf(`/leads/${lead.id}/agreement/pdf`)}><Download className="h-3.5 w-3.5" /> PDF</Button>}
+          {ag?.details && <Button variant="ghost" className="min-h-8 px-2.5 py-1 text-xs" onClick={() => void openPdf(`/leads/${lead.id}/agreement/pdf`).then((ok) => { if (ok) onReload(); })}><Download className="h-3.5 w-3.5" /> PDF</Button>}
           <Button variant="secondary" className={pill} disabled={closed} onClick={onPrepare}>{ag?.details ? <><Pencil className="h-3.5 w-3.5" /> Edit agreement</> : <><Plus className="h-3.5 w-3.5" /> Prepare agreement</>}</Button>
         </div>
       }
@@ -301,7 +303,7 @@ export function AgreementCard({ lead, deal, closed, onPrepare, onReload }: { lea
         <Step done={!!ag?.sentAt} label="Agreement sent">
           {ag?.sentAt ? formatDate(ag.sentAt) : <button type="button" disabled={closed || busy} onClick={markSent} className="font-medium text-brand hover:underline disabled:opacity-50">Mark as sent</button>}
         </Step>
-        <Step done={!!ag?.signedAt} label="Agreement signed">
+        <Step done={!!ag?.signedAt} label="Agreement signed (optional)">
           <span className="inline-flex flex-wrap items-center gap-2">
             {ag?.signedAt && <span>{formatDate(ag.signedAt)}</span>}
             {ag?.signedUrl && <a href={ag.signedUrl} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">View copy</a>}
@@ -317,9 +319,9 @@ export function AgreementCard({ lead, deal, closed, onPrepare, onReload }: { lea
           <span className="ml-2">Updated by the OMS</span>
         </Step>
       </ol>
-      {ag?.signedAt && lead.stage !== "closed_lost" && (
+      {canHandover && lead.stage !== "closed_lost" && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
-          <p className="text-xs text-slate-500">The agreement is signed: prepare the handover for OMS.</p>
+          <p className="text-xs text-slate-500">The agreement is ready: prepare the handover for OMS.</p>
           <Button className="min-h-8 px-3 py-1 text-xs" loading={busy} onClick={() => void startHandover()}><Send className="h-3.5 w-3.5" /> OMS handover</Button>
         </div>
       )}

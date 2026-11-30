@@ -44,6 +44,18 @@ class QuotationCreate(CamelModel):
     notes: str | None = Field(default=None, max_length=2000)
 
 
+class QuotationRequest(QuotationCreate):
+    """A quotation made on screen: every requirement needs at least one item. Mockup photos are optional.
+    (A repeat order copies an older quotation, which may have none, so it uses QuotationCreate.)"""
+
+    @model_validator(mode="after")
+    def _has_items(self):
+        for n, package in enumerate(self.packages, 1):
+            if not package.items:
+                raise ValueError(f"Requirement {n} needs at least one item.")
+        return self
+
+
 class SendQuotation(CamelModel):
     channel: Literal["whatsapp", "email"]
     next_follow_up: date

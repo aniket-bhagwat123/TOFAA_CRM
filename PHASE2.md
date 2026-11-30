@@ -17,7 +17,7 @@ Built from PRD section 8: deal value and targets, minutes of meeting, quotation 
 | Minutes | Lead card > Add minutes (or drag to Requirement Received) | Saves the minutes (typed or a file), the occasion, quantity, budget and delivery date, and moves the lead to Requirement Received. The budget becomes the deal's estimate. |
 | Quotation | Lead card > New quotation (or drag to Quotation Sent) | Line items, discount, validity, notes. Within the KAM's limit it is ready to send; above it, it waits for the manager (Team > Discounts waiting). Managers and admins can quote any discount. |
 | Send | Quotation > Send | WhatsApp (message with a 7-day link to the PDF) or email (PDF attached). Sending moves the lead to Quotation Sent, sets the quotation total as the deal value, and asks for the next follow-up. Each change is a new version (v1, v2 ...). |
-| Agreement | Lead card > Agreement and payment | Mark as sent, upload the signed file (moves the lead to Agreement and Payment). |
+| Agreement | Lead card > Agreement and payment | Mark as sent. The signed file is optional (uploading it moves the lead to Agreement and Payment); nothing waits for it. |
 | Payment | Lead card > Payment requested | The KAM enters the amount; a reference (PR-…) is generated. Finance is notified. |
 | Confirm | Payments screen (Finance, Admin) | Finance records what has arrived. The full amount closes the deal as Won; less is a partial payment. The ERP does the same through the callback below. |
 

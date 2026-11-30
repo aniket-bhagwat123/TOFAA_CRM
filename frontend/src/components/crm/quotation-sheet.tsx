@@ -64,8 +64,9 @@ const setRate = (items: ItemDraft[]) => String(Math.round(items.filter((i) => i.
 const withItems = (items: ItemDraft[]) => ({ items, ...(pricedByItem(items) ? { unitPrice: setRate(items) } : {}) });
 const missingRate = (p: PackageDraft) => pricedByItem(p.items) && p.items.some((i) => i.name.trim() && !hasRate(i));
 
-/** Checks the packages the way the quotation does. Returns field errors keyed `pkg-<key>`. */
-export function packageErrors(packages: PackageDraft[]): Record<string, string> {
+/** Checks the packages the way the quotation does. Returns field errors keyed `pkg-<key>`.
+ *  A quotation needs at least one item in every requirement (`requireItem`); mockup photos are always optional. */
+export function packageErrors(packages: PackageDraft[], { requireItem = false } = {}): Record<string, string> {
   const e: Record<string, string> = {};
   packages.forEach((p, n) => {
     const label = `Requirement ${n + 1}`;
@@ -73,6 +74,7 @@ export function packageErrors(packages: PackageDraft[]): Record<string, string> 
     if (!p.name.trim()) e[`pkg-${p.key}`] = `${label} needs a name`;
     else if (p.unitPrice === "" || Number(p.unitPrice) < 0) e[`pkg-${p.key}`] = `${label} needs a rate per unit`;
     else if (!(Number(p.quantity) > 0)) e[`pkg-${p.key}`] = `${label}: quantity must be greater than 0`;
+    else if (requireItem && !p.items.some((i) => i.name.trim())) e[`pkg-${p.key}`] = `${label} needs at least one item`;
     else if (items.some((i) => !i.name.trim())) e[`pkg-${p.key}`] = `${label}: every item needs a name`;
     else if (hasLongText(p)) e[`pkg-${p.key}`] = `${label}: shorten the fields marked above`;
     else if (missingRate(p)) e[`pkg-${p.key}`] = `${label}: give every item a rate, or none of them`;
@@ -173,7 +175,7 @@ export function QuotationSheet({ target, onClose, onDone, onCreated }: Props) {
 
   async function save() {
     if (!target) return;
-    const e: Record<string, string> = packageErrors(packages);
+    const e: Record<string, string> = packageErrors(packages, { requireItem: true });
     if (!Object.keys(e).length && totals.total <= 0) e.packages = "The total must be greater than 0";
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -232,6 +234,7 @@ export function QuotationSheet({ target, onClose, onDone, onCreated }: Props) {
               key={p.key}
               index={n}
               pkg={p}
+              itemsRequired
               error={errors[`pkg-${p.key}`]}
               canRemove={packages.length > 1}
               onPatch={(patch) => patchPackage(p.key, patch)}
@@ -267,6 +270,8 @@ type CardProps = {
   pkg: PackageDraft;
   error?: string;
   canRemove: boolean;
+  /** Marks the items as mandatory (a quotation). */
+  itemsRequired?: boolean;
   onPatch: (patch: (p: PackageDraft) => Partial<PackageDraft>) => void;
   onRemove: () => void;
   onUpload: (files: File[]) => void;
@@ -305,7 +310,7 @@ function ItemKitFields({ label, item, uploading, onChange, onPhotos }: { label: 
 }
 
 /** One client requirement: name, rate x quantity, the items inside it and its mockup photos. */
-export function PackageCard({ index, pkg, error, canRemove, onPatch, onRemove, onUpload, kit }: CardProps) {
+export function PackageCard({ index, pkg, error, canRemove, itemsRequired, onPatch, onRemove, onUpload, kit }: CardProps) {
   const no = index + 1;
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -354,6 +359,7 @@ export function PackageCard({ index, pkg, error, canRemove, onPatch, onRemove, o
         <div className="flex items-center justify-between gap-3">
           <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
             <Boxes className="h-4 w-4 text-slate-500" aria-hidden="true" /> Items in requirement {no} ({pkg.items.length})
+            {itemsRequired && <span className="font-semibold text-red-600" aria-hidden="true">*</span>}
           </h4>
           <button type="button" className={OUTLINE_BTN} disabled={pkg.items.length >= MAX_ITEMS} onClick={() => onPatch((p) => ({ items: [...p.items, blankItem()] }))}>
             <Plus className="h-3.5 w-3.5" /> Add item
@@ -393,7 +399,7 @@ export function PackageCard({ index, pkg, error, canRemove, onPatch, onRemove, o
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
           <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
-            <Box className="h-4 w-4 text-slate-500" aria-hidden="true" /> Mockup photos for requirement {no} ({pkg.photos.length})
+            <Box className="h-4 w-4 text-slate-500" aria-hidden="true" /> Mockup photos for requirement {no} (optional) ({pkg.photos.length})
           </h4>
           <button type="button" className={OUTLINE_BTN} disabled={full} onClick={() => fileInput.current?.click()}>
             <Upload className="h-3.5 w-3.5" /> Upload photos

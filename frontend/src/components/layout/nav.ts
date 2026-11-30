@@ -42,7 +42,7 @@ export const profileItem = { href: "/profile", label: "Profile", icon: User };
 export function navFor(role: Role): NavItem[] {
   switch (role) {
     case "sales_manager":
-      return [dashboard, leads, followUps, clients, ...osModules, people, giftRequests, quotations, approvals, reports];
+      return [dashboard, leads, followUps, clients, ...osModules, people, giftRequests, quotations, orders, approvals, reports];
     case "admin":
       return [dashboard, leads, followUps, clients, ...osModules, people, giftRequests, quotations, orders, payments, approvals, reports, users, banners, settings, activity];
     case "finance":
