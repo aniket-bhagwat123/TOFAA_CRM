@@ -133,7 +133,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
             {role && canManageClients(role) && (
               <div className="flex shrink-0 items-center gap-1">
                 <Button variant="ghost" className="min-h-9 px-2.5" onClick={() => setManage(true)} aria-label="Manage client" title="Manage client"><Settings2 className="h-4 w-4" /></Button>
-                <Button variant="ghost" className="min-h-9 px-2.5 text-red-600 hover:bg-red-50" onClick={() => setDeletingClient(true)} aria-label="Delete client" title="Delete client (only if added by mistake)"><Trash2 className="h-4 w-4" /></Button>
+                {role === "admin" && <Button variant="ghost" className="min-h-9 px-2.5 text-red-600 hover:bg-red-50" onClick={() => setDeletingClient(true)} aria-label="Delete client" title="Delete client permanently"><Trash2 className="h-4 w-4" /></Button>}
               </div>
             )}
           </div>

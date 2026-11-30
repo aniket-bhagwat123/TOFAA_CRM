@@ -39,7 +39,7 @@ function GiftRequests() {
   const role = useAppSelector((s) => s.auth.session?.profile.role);
   const router = useRouter();
   const allowed = role === "admin" || role === "sales_manager" || role === "kam";
-  const canCreate = role === "admin" || role === "sales_manager"; // a KAM handles requests but does not raise them
+  const canCreate = allowed; // the server limits a KAM to their own clients
 
   const [search, setSearch] = useState("");
   const q = useDebounce(search, 300);

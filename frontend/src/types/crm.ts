@@ -226,6 +226,7 @@ export type ClientSummary = {
   city?: string | null;
   kind?: string | null;
   clientSince?: string | null;
+  updatedAt?: string | null; // latest history line; sent by the client list
   owner?: { id: string; fullName?: string | null } | null;
   primaryContact?: ClientContact | null;
   contactCount: number;

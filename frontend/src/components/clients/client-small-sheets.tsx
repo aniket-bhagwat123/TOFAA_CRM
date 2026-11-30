@@ -141,7 +141,6 @@ export function ManageClientSheet({ client, onClose, onDone }: { client: ClientS
   const me = useAppSelector((s) => s.auth.session?.profile);
   const assigns = !!me && isManager(me.role); // assigning clients is for sales managers and admins
   const kams = (people.data ?? []).filter((u) => u.role === "kam");
-  const ownerIsKam = kams.some((u) => u.id === client?.owner?.id);
   const [owner, setOwner] = useState("");
   const [tier, setTier] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,7 +166,7 @@ export function ManageClientSheet({ client, onClose, onDone }: { client: ClientS
       <div className="space-y-4">
         {assigns && (
           <>
-            <SelectField label="Assigned KAM" placeholder={client?.owner && !ownerIsKam ? `${client.owner.fullName ?? "Current owner"} (not a KAM)` : "Choose a KAM"}
+            <SelectField label="Assigned KAM" placeholder="Choose a KAM"
               value={kams.some((u) => u.id === owner) ? owner : ""} options={kams.map((u) => ({ value: u.id, label: u.fullName ?? u.id }))} onChange={(e) => setOwner(e.target.value || client?.owner?.id || "")} />
             <p className="-mt-2 text-xs text-slate-400">Open projects and follow-ups move to the new KAM.</p>
           </>

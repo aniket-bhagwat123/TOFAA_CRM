@@ -4,13 +4,18 @@ from src.core.errors import AppError, ConflictError, NotFoundError
 from src.core.supabase import get_service_client
 from src.modules.auth.schemas import Profile
 from src.modules.people import schemas
-from src.modules.people.service import _db, client_account, company_scope, require_delete
+from src.modules.people.service import _db, client_account, company_scope, require_delete, uid
 
-SELECT = "id,company_id,name,created_at,updated_at,company:companies(name),members:recipient_group_members(recipient_id)"
+SELECT = "id,company_id,name,created_at,updated_at,company:companies(name),members:recipient_group_members(recipient_id,recipient:recipients(deleted_at))"
+
+
+def _live_ids(members: list[dict] | None) -> list[str]:
+    """A deleted person keeps their membership row, but is no longer counted or carried over."""
+    return [m["recipient_id"] for m in members or [] if not (m.get("recipient") or {}).get("deleted_at")]
 
 
 def _shape(g: dict) -> dict:
-    members = [m["recipient_id"] for m in (g.pop("members", None) or [])]
+    members = _live_ids(g.pop("members", None))
     company = g.pop("company", None) or {}
     return {**g, "account_name": company.get("name"), "recipient_ids": members, "count": len(members)}
 
@@ -62,7 +67,7 @@ def create(user: Profile, body: schemas.GroupIn) -> dict:
     client_account(user, body.company_id)
     _check_members(body.company_id, body.recipient_ids)
     try:
-        g = _db(lambda: get_service_client().table("recipient_groups").insert({"company_id": body.company_id, "name": body.name.strip(), "created_by": user.id}).execute().data[0])
+        g = _db(lambda: get_service_client().table("recipient_groups").insert({"company_id": body.company_id, "name": body.name.strip(), "created_by": uid(user)}).execute().data[0])
     except AppError:
         raise
     except Exception as exc:
@@ -83,7 +88,7 @@ def update(user: Profile, group_id: str, body: schemas.GroupUpdate) -> dict:
             if _name_taken(exc):
                 raise ConflictError("This client already has a group with that name.", data={"errors": [{"field": "name", "message": "Name already used"}]}) from exc
             raise
-    members = [m["recipient_id"] for m in (g.get("members") or [])]
+    members = _live_ids(g.get("members"))
     if body.recipient_ids is not None:
         members = list(dict.fromkeys(body.recipient_ids))
     if body.add_recipient_ids:

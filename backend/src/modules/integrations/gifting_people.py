@@ -7,6 +7,7 @@ people. Who did it travels in X-Actor-Name / X-Actor-Role / X-Actor-Kind (CLIENT
 
 Extra endpoints:
   GET  /tenant          the linked client account (404 code TENANT_NOT_LINKED before linking)
+  DELETE /tenant        permanently delete the linked client (no deals or orders), in both systems
   PUT  /tenant          link the tenant: an account with the same name, else a new client account
   GET  /people-sync     full rows (with addresses, preferences, links) changed since a moment, for the Gifting OS mirror
   GET  /groups-sync     every group of every linked client with its members (a full snapshot, so deletions show too)
@@ -18,7 +19,6 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Header, Query
 from pydantic import Field
 
-from src.core.config import settings
 from src.core.errors import AppError, register_error_handlers
 from src.core.keys import company_key
 from src.core.schema import CamelModel, ok
@@ -26,7 +26,8 @@ from src.core.soft_delete import live
 from src.core.storage import CLIENT_IMAGES, signed_urls
 from src.core.supabase import get_service_client
 from src.modules.auth.dependencies import get_current_user
-from src.modules.auth.schemas import KAM_VALUES, Role
+from src.modules.auth.schemas import Role
+from src.modules.clients import service as clients
 from src.modules.integrations.router import require_gifting_os_key
 from src.modules.people import router as people_router
 from src.modules.people.service import ExternalActor
@@ -100,6 +101,16 @@ def account(tenant_id: TenantDep, _key: Annotated[None, Depends(require_gifting_
     return ok({"name": company["name"], "owner": owner, "contacts": contacts})
 
 
+@app.delete("/tenant")
+def delete_tenant(tenant_id: TenantDep, _key: Annotated[None, Depends(require_gifting_os_key)]):
+    """"Delete client" in Gifting OS (its super admin): checked here, then removed from both systems."""
+    company = linked_company(tenant_id)
+    if not company:
+        raise AppError("This Gifting OS client is not linked to a CRM client account yet.", {"code": NOT_LINKED}, 404)
+    clients.purge_client(company, None)
+    return ok(None, "Client deleted.")
+
+
 @app.put("/tenant")
 def link_tenant(body: LinkIn, tenant_id: TenantDep, _key: Annotated[None, Depends(require_gifting_os_key)]):
     company = link_account(tenant_id, body.name)
@@ -108,7 +119,7 @@ def link_tenant(body: LinkIn, tenant_id: TenantDep, _key: Annotated[None, Depend
 
 def link_account(tenant_id: str, name: str) -> dict:
     """Link this Gifting OS client to a CRM client account: the one already linked, else one with the same name (made a
-    client if it was not), else a new client account owned by GIFTING_OS_ACCOUNT_OWNER (a KAM's email)."""
+    client if it was not), else a new client account. No KAM is assigned: a sales manager or admin chooses one."""
     db = get_service_client()
     company = linked_company(tenant_id)
     now = datetime.now(timezone.utc).isoformat()
@@ -117,16 +128,13 @@ def link_account(tenant_id: str, name: str) -> dict:
         same = live(db.table("companies").select("id,name,client_since,account_owner_id,gifting_tenant_id").eq("name_key", key), "companies").limit(1).execute().data
         if same and same[0].get("gifting_tenant_id"):
             raise AppError(f"The CRM account {same[0]['name']!r} is already linked to another Gifting OS client.", status_code=409)
-        owner = _owner_id()
         if same:
             company = same[0]
-            patch = {"gifting_tenant_id": tenant_id} | ({} if company.get("client_since") else {"client_since": now}) \
-                | ({} if company.get("account_owner_id") or not owner else {"account_owner_id": owner})
+            patch = {"gifting_tenant_id": tenant_id} | ({} if company.get("client_since") else {"client_since": now})
             db.table("companies").update(patch).eq("id", company["id"]).execute()
         else:
             company = db.table("companies").insert({
-                "name": name.strip(), "name_key": key, "created_by": owner, "client_since": now,
-                "account_owner_id": owner, "gifting_tenant_id": tenant_id,
+                "name": name.strip(), "name_key": key, "client_since": now, "gifting_tenant_id": tenant_id,
             }).execute().data[0]
         # People already in this account changed before Gifting OS's "changed after" mark: mark them changed again so
         # the next sync copies all of them (a trigger sets changed_at).
@@ -135,14 +143,6 @@ def link_account(tenant_id: str, name: str) -> dict:
     elif not company.get("client_since"):
         db.table("companies").update({"client_since": now}).eq("id", company["id"]).execute()
     return company
-
-
-def _owner_id() -> str | None:
-    who = (settings.GIFTING_OS_ACCOUNT_OWNER or "").strip().lower()
-    if not who:
-        return None
-    rows = get_service_client().table("profiles").select("id,email,role").ilike("email", who).limit(1).execute().data
-    return rows[0]["id"] if rows and rows[0].get("role") in (*KAM_VALUES, "admin") else None
 
 
 @app.get("/people-sync")

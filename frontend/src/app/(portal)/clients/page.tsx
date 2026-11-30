@@ -34,6 +34,7 @@ export default function ClientsPage() {
   const [status, setStatus] = useState("");
   const [owner, setOwner] = useState("");
   const [occasions, setOccasions] = useState(""); // "" | "soon" | "none"
+  const [sort, setSort] = useState(""); // "" newest first | "updated" | "value"
   const [calling, setCalling] = useState<ClientTaskTarget | null>(null);
   const [adding, setAdding] = useState(false);
   const [campaign, setCampaign] = useState(false);
@@ -50,6 +51,10 @@ export default function ClientsPage() {
   const activeFilters = [q, tier, status, owner, occasions].filter(Boolean).length;
   const clearAll = () => { setSearch(""); setTier(""); setStatus(""); setOwner(""); setOccasions(""); };
   const shown = list.data?.length;
+  // Newest first unless another order is chosen. "Occasion coming soon" keeps the server's soonest-first order by default.
+  const at = (v?: string | null) => (v ? Date.parse(v) : 0);
+  const clients = !list.data || (!sort && occasions === "soon") ? list.data : [...list.data].sort((a, b) =>
+    sort === "value" ? b.lifetimeValue - a.lifetimeValue : sort === "updated" ? at(b.updatedAt) - at(a.updatedAt) : at(b.clientSince) - at(a.clientSince));
 
   // Call dials, and the outcome form is waiting when the call ends, so every client call is recorded.
   const call = (c: ClientSummary) => {
@@ -82,6 +87,8 @@ export default function ClientsPage() {
         {people.data && (
           <FilterSelect label="Owner" all="Whole team" value={owner} onChange={setOwner} options={people.data.map((u) => ({ value: u.id, label: u.fullName ?? "Unnamed" }))} />
         )}
+        <FilterSelect label="Sort" all={occasions === "soon" ? "Soonest occasion" : "Newest first"} value={sort} onChange={setSort}
+          options={[{ value: "updated", label: "Recently updated" }, { value: "value", label: "Highest value" }]} />
         <ClearFilters count={activeFilters} onClear={clearAll} />
         {shown != null && <span className="t-meta ml-auto whitespace-nowrap">{shown} {shown === 1 ? "client" : "clients"}</span>}
       </div>
@@ -98,11 +105,11 @@ export default function ClientsPage() {
           />
         )}
         {list.data && list.data.length > 0 && layout === "table" && (
-          <ClientTable clients={list.data} showOwner={manager} onAssign={manager ? setAssigning : undefined} onCall={call} onWhatsApp={(c) => openWhatsApp(c.primaryContact?.phone)} />
+          <ClientTable clients={clients!} showOwner={manager} onAssign={manager ? setAssigning : undefined} onCall={call} onWhatsApp={(c) => openWhatsApp(c.primaryContact?.phone)} />
         )}
         {list.data && list.data.length > 0 && layout === "board" && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.data.map((c) => (
+            {clients!.map((c) => (
               <ClientCard key={c.id} client={c} showOwner={manager} onAssign={manager ? () => setAssigning(c) : undefined} onCall={() => call(c)} onWhatsApp={() => openWhatsApp(c.primaryContact?.phone)} />
             ))}
           </div>

@@ -26,7 +26,7 @@ export const KIND_META: Record<OccasionKind, { icon: LucideIcon; tint: string }>
 export const kindMeta = (kind: string) => KIND_META[kind as OccasionKind] ?? KIND_META.EVENT;
 
 export type ActionKind = "plan" | "create" | "request" | "details";
-/** What the row's button does. `canRequest` is false for people who may not raise gift requests (a KAM). */
+/** What the row's button does. `canRequest` is false for people who may not raise gift requests (changes are switched off). */
 export function actionFor(item: OverviewItem, canRequest: boolean): { kind: ActionKind; label: string } {
   const open = item.requestId;
   switch (item.status) {

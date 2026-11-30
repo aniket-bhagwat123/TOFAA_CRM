@@ -65,8 +65,6 @@ class Settings(BaseSettings):
     # People are mastered here and mirrored in Gifting OS. After a People change the CRM tells Gifting OS at this base
     # address (e.g. http://127.0.0.1:8001; https in production). Empty = no notice (Gifting OS then catches up itself).
     GIFTING_OS_API_URL: str = ""
-    # Email of the KAM who owns client accounts created for new Gifting OS clients (empty = no owner: admins only).
-    GIFTING_OS_ACCOUNT_OWNER: str = ""
     # Two-way client sync with Gifting OS: every this many seconds, and right after a client change. 0 = off.
     GIFTING_CLIENT_SYNC_SECONDS: int = 0
     # Pilot: emails (comma separated) of the only CRM users who may change gifting data. Empty = every KAM and admin.

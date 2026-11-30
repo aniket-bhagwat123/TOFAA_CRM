@@ -21,8 +21,9 @@ from src.core.errors import AppError, ConflictError, ForbiddenError, NotFoundErr
 from src.core.keys import company_key, email_key, phone_key
 from src.core.money import to_money
 from src.core.parallel import par
-from src.core.storage import CLIENT_IMAGES, signed_urls
-from src.modules.gifting_requests import logos
+from src.core.storage import CLIENT_IMAGES, delete_image, signed_urls
+from src.modules.gifting_requests import clients as gifting_clients, logos
+from src.modules.gifting_requests import service as gifting
 from src.core.supabase import get_service_client
 from src.core.timeline import add_activity, add_company_activity
 from src.core.working_hours import with_time
@@ -187,6 +188,12 @@ def _summary(company: dict, s: dict) -> dict:
     }
 
 
+def _updated_at(company: dict) -> str | None:
+    """When anything last happened with this client: its latest history line, else when it became a client."""
+    moments = [company.get("client_since"), *(a.get("created_at") for a in company.get("activities") or [])]
+    return max((m for m in moments if m), key=lambda m: datetime.fromisoformat(str(m)), default=None)
+
+
 # --- becoming a client -------------------------------------------------------------------------------------------------------
 
 def make_client(company_id: str, owner_id: str | None) -> bool:
@@ -294,7 +301,8 @@ def list_clients(user: Profile, *, search: str | None, tier: str | None, status:
 
 def _list(user, search, tier, status, owner_id, occasion_soon, no_occasions=False) -> list[dict]:
     scope = _scope(user)
-    q = live(get_service_client().table("companies").select(COMPANY_SELECT), "companies").not_.is_("client_since", "null")
+    q = live(get_service_client().table("companies").select(f"{COMPANY_SELECT}, activities(created_at)"), "companies").not_.is_("client_since", "null")
+    q = q.order("created_at", desc=True, foreign_table="activities").limit(1, foreign_table="activities")  # each client's latest only
     if owner_id:
         if scope is not None and owner_id not in scope:
             raise ForbiddenError()
@@ -306,7 +314,7 @@ def _list(user, search, tier, status, owner_id, occasion_soon, no_occasions=Fals
     companies = q.order("name").limit(1000).execute().data
     stats = _stats([c["id"] for c in companies])
     found = logos.by_company()
-    items = [{**_summary(c, stats[c["id"]]), **logos.fields(found, c["id"])} for c in companies]
+    items = [{**_summary(c, stats[c["id"]]), "updated_at": _updated_at(c), **logos.fields(found, c["id"])} for c in companies]
     if tier in ("A", "B", "C"):
         items = [i for i in items if i["tier"] == tier]
     if status in ("active", "dormant"):
@@ -733,17 +741,22 @@ def list_campaigns(user: Profile) -> list[dict]:
     return out
 
 
-# --- soft delete -----------------------------------------------------------------------------------------------------
+# --- delete -------------------------------------------------------------------------------------------------------------------
+
+DELETE_NOT_READY = "Deleting clients needs a database update first. Apply the migration 20261203100000_purge_client.sql."
+
 
 def delete_client(user: Profile, company_id: str) -> dict:
-    """Soft delete a client added by mistake (a duplicate, test data). Only when it has no business in the CRM: a client
-    with any deal, project or order is kept, because revenue, orders and reports depend on it. Managers, admins, and the
-    account's KAM.
-    Its open check-ins are closed; contacts and occasions stay with the deleted record."""
-    require_ready("companies")
-    if user.role not in ASSIGN_ROLES:
-        raise ForbiddenError("Your role cannot delete a client.")
-    company = _client(user, company_id)
+    """Permanently delete a client, here and in Gifting OS. Admins only, and only without deals or orders."""
+    if user.role != Role.ADMIN:
+        raise ForbiddenError("Only an admin can delete a client.")
+    return purge_client(_client(user, company_id), user.id)
+
+
+def purge_client(company: dict, by: str | None) -> dict:
+    """Remove a client for good: a client with any deal, project or order is kept, because revenue, orders and reports
+    depend on it. Everything is checked before either system deletes. `by` is empty when Gifting OS asked."""
+    company_id = company["id"]
     db = get_service_client()
     deals = live(db.table("leads").select("id,pipeline,stage")).eq("company_id", company_id).execute().data
     if deals:
@@ -758,8 +771,28 @@ def delete_client(user: Profile, company_id: str) -> dict:
             "revenue, orders and reports.",
             data={"blockers": [{"what": many if n != 1 else one, "count": n} for n, one, many in counts if n]},
         )
-    now = now_ist().isoformat()
-    db.table("companies").update({"deleted_at": now, "deleted_by": user.id}).eq("id", company_id).execute()
-    db.table("tasks").update({"done_at": now, "outcome": "deleted"}).eq("company_id", company_id).is_("lead_id", "null").is_("done_at", "null").execute()
-    write_audit(user.id, "delete", "clients", company_id, {"name": company["name"]})
+    rows = db.table("companies").select("gifting_tenant_id").eq("id", company_id).limit(1).execute().data
+    tenant = rows[0].get("gifting_tenant_id") if rows else None
+    _purge(company, dry_run=True)  # refuses a client with orders, and proves the database update is in place
+    if tenant:  # Gifting OS first: if it refuses, nothing is deleted here either (and a repeat is safe)
+        gifting._call("/purge", {"tenantId": str(tenant)}, gifting_clients.BASE)
+    for path in _purge(company, dry_run=False).get("files") or []:
+        delete_image(CLIENT_IMAGES, path)
+    if by:
+        write_audit(by, "delete", "clients", company_id, {"name": company["name"], "permanent": True})
+    log.info("client %r deleted permanently", company["name"])
+    cache.clear()
+    logos.forget()
     return {"id": company_id, "deleted": True}
+
+
+def _purge(company: dict, *, dry_run: bool) -> dict:
+    try:
+        return get_service_client().rpc("purge_client", {"p_company_id": company["id"], "p_dry_run": dry_run}).execute().data or {}
+    except Exception as exc:  # noqa: BLE001 - turned into a message a person can act on
+        if "client_has_business" in str(exc):
+            raise ConflictError(f"{company['name']} can't be deleted because it has orders. Clients with business history are kept for "
+                                "revenue, orders and reports.") from exc
+        if "PGRST202" in str(exc):
+            raise AppError(DELETE_NOT_READY, status_code=503) from exc
+        raise

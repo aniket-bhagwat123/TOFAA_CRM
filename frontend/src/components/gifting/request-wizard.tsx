@@ -55,6 +55,43 @@ function Summary({ rows }: { rows: [string, string][] }) {
   );
 }
 
+/** A new occasion for the client, made without leaving the request. It sits inside the wizard's <form>, so Enter saves
+ *  the occasion rather than moving the wizard on. */
+function NewOccasion({ companyId, defaultDay, onCreated }: { companyId: string; defaultDay: string; onCreated: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [date, setDate] = useState("");
+  const [errors, setErrors] = useState<{ name?: string; date?: string }>({});
+  const [saving, setSaving] = useState(false);
+
+  const start = () => { setName(""); setDate(defaultDay >= todayIso() ? defaultDay : ""); setErrors({}); setOpen(true); };
+  async function save() {
+    if (saving) return;
+    const found = { name: name.trim() ? undefined : "Name the occasion.", date: date ? undefined : "Pick the date." };
+    if (found.name || found.date) return setErrors(found);
+    setSaving(true);
+    try {
+      const res = await apiClient.post<{ id: string }>("/gifting-planning/occasions", { companyId, name: name.trim(), day: date });
+      toast.success("Occasion created.");
+      setOpen(false);
+      onCreated(res.data.id);
+    } catch (err) { toast.error(errorMessage(err)); } finally { setSaving(false); }
+  }
+
+  if (!open) return <button type="button" onClick={start} disabled={!companyId} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Create occasion</button>;
+  return (
+    <div role="group" aria-label="Create occasion" className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-brand-soft/30 p-4"
+      onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); void save(); } }}>
+      <InputField label="Occasion name" required autoFocus maxLength={150} value={name} error={errors.name} onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })); }} />
+      <DatePicker label="Occasion date" required min={todayIso()} value={date} error={errors.date} onChange={(value) => { setDate(value); setErrors((x) => ({ ...x, date: undefined })); }} />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
+        <Button type="button" loading={saving} onClick={() => void save()}>Save occasion</Button>
+      </div>
+    </div>
+  );
+}
+
 /** What the Gift Calendar already knows when a request is started from one of its dates. */
 export type RequestStart = { companyId?: string; recipientId?: string; recipientName?: string; source?: string; deliveryDate?: string };
 
@@ -200,7 +237,11 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
                         onChange={(e) => { setPerson(peopleList.find((p) => p.id === e.target.value) ?? null); set({ recipientId: e.target.value, source: form.source.startsWith("event:") ? "" : form.source, deliveryAddress: null }); }} />
                       <Link href="/people" target="_blank" className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"><Plus className="h-3.5 w-3.5" />Add new recipient</Link>
                     </div>
-                    <div><SelectField label="Occasion or event" required value={form.source} error={errors.source} placeholder="Select an occasion or event" options={sources} onChange={(e) => set({ source: e.target.value })} /></div>
+                    <div>
+                      <SelectField label="Occasion or event" required value={form.source} error={errors.source} placeholder="Select an occasion or event" options={sources} onChange={(e) => set({ source: e.target.value })} />
+                      {options.data?.actionsEnabled !== false && <NewOccasion key={form.companyId} companyId={form.companyId} defaultDay={form.deliveryDate}
+                        onCreated={(id) => { void options.reload(); set({ source: `occasion:${id}` }); }} />}
+                    </div>
                     <DatePicker label="Required delivery date" required min={todayIso()} value={form.deliveryDate} error={errors.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} />
                     <div className="space-y-2">
                       <InputField label="Gift budget (₹)" required={form.budgetMode === "SPECIFIC"} inputMode="decimal" disabled={form.budgetMode === "TOFAA_RECOMMEND"} value={form.budget} error={errors.budget}

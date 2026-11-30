@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * Delete a lead or a client (soft delete: hidden everywhere, kept in the database). First asks to confirm.
+ * Delete a lead (hidden everywhere, kept in the database) or a client (removed for good, in Gifting OS too). First asks to confirm.
  * When the server refuses because records are connected, the dialog stays open and says exactly what is connected
  * and what to do instead, so the user is never left with a vague error.
  */
@@ -37,7 +37,7 @@ export function DeleteRecordDialog({ open, kind, name, path, onClose, onDeleted,
   async function remove() {
     setBusy(true);
     try {
-      await apiClient.delete(path);
+      await apiClient.delete(path, { timeout: 90_000 }); // a client with many people takes a while
       toast.success(`${name} deleted`);
       onClose();
       onDeleted();
@@ -69,7 +69,7 @@ export function DeleteRecordDialog({ open, kind, name, path, onClose, onDeleted,
                 ? blocked.message
                 : kind === "lead"
                   ? "Use this for a lead added by mistake (a duplicate, test data or a wrong entry). It disappears from every list, report and follow-up. It can be restored by an admin from the database if needed."
-                  : "Use this for a client added by mistake (a duplicate or test data). It disappears from the client list and its open check-ins are closed. It can be restored by an admin from the database if needed."}
+                  : "This permanently deletes the client from CRM and Gifting OS: contacts, people, groups, occasions, gift requests, budgets and the client's sign-ins. It can't be undone."}
             </p>
           </div>
           <button type="button" aria-label="Close" onClick={onClose} disabled={busy} className="pressable -mr-1 -mt-1 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-4 w-4" /></button>
@@ -97,7 +97,7 @@ export function DeleteRecordDialog({ open, kind, name, path, onClose, onDeleted,
           ) : (
             <>
               <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-              <Button variant="danger" onClick={() => void remove()} loading={busy}><Trash2 className="h-4 w-4" />Delete {kind}</Button>
+              <Button variant="danger" onClick={() => void remove()} loading={busy}><Trash2 className="h-4 w-4" />{kind === "client" ? "Delete permanently" : "Delete lead"}</Button>
             </>
           )}
         </div>

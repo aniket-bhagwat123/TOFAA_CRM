@@ -90,8 +90,8 @@ async def import_people(user: CurrentUserDep, company_id: str = Form(..., alias=
 
 
 @router.post("/people", status_code=201)
-def create(body: schemas.RecipientCreate, user: CurrentUserDep):
-    return ok(service.create(user, body), "Person added.")
+def create(body: schemas.RecipientCreate, user: CurrentUserDep, source: Literal["MANUAL", "IMPORT"] = "MANUAL"):
+    return ok(service.create(user, body, source=source), "Person added.")
 
 
 @router.post("/people/bulk-delete")

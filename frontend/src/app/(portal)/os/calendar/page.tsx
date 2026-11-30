@@ -26,7 +26,6 @@ import { useDelete } from "@/components/ui/use-delete";
 import { useApi } from "@/hooks/use-api";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
-import { useAppSelector } from "@/store/hooks";
 import type { Occasions, OsCalendar, OsHome, OverviewItem } from "@/types/os-modules";
 
 const TABS = [["ALL", "All"], ["NOT_PLANNED", "Not Planned"], ["BUDGET_ALLOCATED", "Budget Allocated"], ["REQUEST_SUBMITTED", "Request Submitted"], ["IN_PROGRESS", "In Progress"], ["DELIVERED", "Delivered"]] as const;
@@ -49,7 +48,6 @@ export default function GiftCalendarPage() {
 
 function Calendar({ companyId }: { companyId: string }) {
   const router = useRouter();
-  const role = useAppSelector((s) => s.auth.session?.profile.role);
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [range, setRange] = useState(String(WINDOW_DAYS));
@@ -71,7 +69,7 @@ function Calendar({ companyId }: { companyId: string }) {
   const reload = () => { void dates.reload(); void grid.reload(); void occasions.reload(); };
   const remove = useDelete(() => { setSelected(null); reload(); });
   const canEdit = !!dates.data?.actionsEnabled;
-  const canRequest = canEdit && (role === "admin" || role === "sales_manager"); // a KAM does not raise gift requests
+  const canRequest = canEdit; // the server limits a KAM to their own clients
   const all = companyId === ALL_CLIENTS;
   // A new occasion needs one client: ask first when all are shown.
   const ask = useClientFirst({ active: !!form && !form.item, fixed: all ? null : companyId, onCancel: () => setForm(null) });

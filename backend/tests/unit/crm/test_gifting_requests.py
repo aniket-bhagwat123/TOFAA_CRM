@@ -83,7 +83,13 @@ def test_new_items_are_only_made_for_the_persons_own_account(monkeypatch):
 
 
 @pytest.mark.parametrize("role", [Role.KAM, Role("sales_executive")])
-def test_a_kam_cannot_create_a_gift_request(monkeypatch, role):
-    monkeypatch.setattr(service, "_call", lambda *a, **k: pytest.fail("must not call Gifting OS"))
-    with pytest.raises(ForbiddenError):
-        service.create_request(Profile.model_construct(id="u-9", full_name="Asha", role=role), "c-1", {})
+def test_a_kam_creates_gift_requests_for_their_own_clients_only(monkeypatch, role):
+    sent = []
+    monkeypatch.setattr(service, "accounts", lambda user: LINKED)  # the accounts this KAM owns
+    monkeypatch.setattr(service, "_call", lambda path, body, base=None: sent.append((path, body)) or {})
+    user = Profile.model_construct(id="u-9", full_name="Asha", role=role)
+    service.create_request(user, "c-1", {"title": "Diwali"})
+    assert (sent[0][0], sent[0][1]["tenantId"], sent[0][1]["actorId"]) == ("/gift-requests", "t-1", "u-9")
+    with pytest.raises(NotFoundError):
+        service.create_request(user, "c-9", {})
+    assert len(sent) == 1
