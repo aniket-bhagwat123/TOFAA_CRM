@@ -1,6 +1,7 @@
 # Keep local secrets and build leftovers out of `vercel deploy` uploads.
 .env
 .env.local
+.env.production
 .env.*.local
 .venv
 .pytest_cache
