@@ -3,7 +3,9 @@ import { followsPickedClient, pickedClient } from "@/lib/selected-client";
 import { loadSession, saveSession } from "@/lib/session";
 import { ENDPOINTS } from "./endpoints";
 
-const origin = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+// Empty means the same domain: on Vercel, /api/* is routed to the backend service (vercel.json).
+const fallback = process.env.NODE_ENV === "development" ? "http://localhost:8000" : "";
+const origin = (process.env.NEXT_PUBLIC_API_BASE_URL ?? fallback).replace(/\/+$/, "");
 
 export const apiClient = axios.create({ baseURL: `${origin}/api/v1`, timeout: 15000 });
 

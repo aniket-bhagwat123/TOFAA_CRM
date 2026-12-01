@@ -3,7 +3,8 @@
  * The client only ever sees this address. It asks the CRM backend for the file and passes it straight through,
  * so the storage provider and its folder layout never appear in the link or the address bar.
  */
-const API = (process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+// API_INTERNAL_URL is injected on Vercel by the service binding in vercel.json; the others are for local and other hosts.
+const API = (process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/+$/, "");
 
 export const dynamic = "force-dynamic";
 

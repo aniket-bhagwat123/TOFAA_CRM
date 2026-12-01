@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "tofaa-crm-api": {
+      "root": "backend",
+      "framework": "fastapi",
+      "entrypoint": "src.main:app"
+    },
+    "frontend": {
+      "root": "frontend",
+      "framework": "nextjs",
+      "bindings": [
+        { "type": "service", "service": "tofaa-crm-api", "format": "url", "env": "API_INTERNAL_URL" }
+      ]
+    }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": { "service": "tofaa-crm-api" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}
