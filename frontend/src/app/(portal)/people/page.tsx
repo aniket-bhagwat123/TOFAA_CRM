@@ -29,7 +29,7 @@ import { canDeletePeople } from "@/lib/roles";
 import type { ClientSummary } from "@/types/crm";
 import type { PeopleGroup, PeopleList, PeopleSummary, Person } from "@/types/people";
 
-type SortKey = "name" | "city" | "nextOccasion" | "created";
+type SortKey = "name" | "city" | "nextOccasion" | "updated";
 const PAGE_SIZE_KEY = "people.pageSize";
 
 /** People (KAM and admin): the people at each client who receive gifts, their occasions, addresses and groups. */
@@ -47,7 +47,7 @@ export default function PeoplePage() {
   const [groupId, setGroupId] = useState("");
   const [upcoming, setUpcoming] = useState("");
   const [status, setStatus] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "created", desc: true });
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "updated", desc: true });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -240,7 +240,7 @@ export default function PeoplePage() {
               onToggle={(id) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
               onToggleAll={(on) => setSelected((s) => { const n = new Set(s); items.forEach((p) => (on ? n.add(p.id) : n.delete(p.id))); return n; })}
               sort={sort}
-              onSort={(key) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key === "created" }))}
+              onSort={(key) => setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: false }))}
               onOpen={(p) => setViewing(p.id)}
               onEdit={(p) => setEditing(p)}
               onArchive={(p) => void bulkStatus(p.status === "ARCHIVED" ? "ACTIVE" : "ARCHIVED", [p.id])}

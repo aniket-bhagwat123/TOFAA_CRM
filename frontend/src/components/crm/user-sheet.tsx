@@ -51,7 +51,7 @@ const tenDigits = (p?: string | null) => (p ?? "").replace(/\D/g, "").slice(-10)
 export function UserSheet({ open, user, startWithPassword, roles, managers, onClose, onDone }: Props) {
   const editing = !!user;
   const [v, setV] = useState({ fullName: "", email: "", phone: "", managerId: "" });
-  const [role, setRole] = useState<Role>(roles[0]);
+  const [role, setRole] = useState<Role | "">("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [setPw, setSetPw] = useState(false); // editing: also set a new password
@@ -63,7 +63,7 @@ export function UserSheet({ open, user, startWithPassword, roles, managers, onCl
   useEffect(() => {
     if (!open) return;
     setV({ fullName: user?.fullName ?? "", email: user?.email ?? "", phone: tenDigits(user?.phone), managerId: user?.managerId ?? "" });
-    setRole(user?.role ?? roles[0]);
+    setRole(user?.role ?? (roles.length === 1 ? roles[0] : "")); // with a choice, the admin must pick one
     setPhoto(null);
     setPassword(user && !startWithPassword ? "" : generatePassword());
     setSetPw(!!user && !!startWithPassword);
@@ -84,6 +84,7 @@ export function UserSheet({ open, user, startWithPassword, roles, managers, onCl
     if (!v.email.trim()) e.email = "Email is required. It is how they sign in";
     else if (!isEmail(v.email)) e.email = EMAIL_MSG;
     if (v.phone.trim() && !isPhone10(v.phone)) e.phone = PHONE_MSG;
+    if (!role) e.role = "Select a role";
     if (needsPassword && !strong(password)) e.password = password ? PASSWORD_MSG : "Enter or generate a password";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -183,7 +184,7 @@ export function UserSheet({ open, user, startWithPassword, roles, managers, onCl
             <InputField label="Mobile" type="tel" inputMode="tel" placeholder="Enter mobile number" value={v.phone} onChange={set("phone")} error={errors.phone} />
           </div>
           {roles.length > 1 && (
-            <SelectField label="Role" required value={role} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} onChange={(e) => setRole(e.target.value as Role)} />
+            <SelectField label="Role" required placeholder="Select role" value={role} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} onChange={(e) => { setRole(e.target.value as Role | ""); setErrors((x) => ({ ...x, role: "" })); }} error={errors.role} />
           )}
           {managers.length > 0 && role === "kam" && (
             <SelectField label="Reports to" placeholder="No manager" value={v.managerId} options={managers.filter((m) => m.id !== user?.id).map((m) => ({ value: m.id, label: m.name }))} onChange={set("managerId")} />

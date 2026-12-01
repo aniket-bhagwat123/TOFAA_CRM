@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import type { Person } from "@/types/people";
 import { mobileText, relationshipOf } from "./labels";
 
-type SortKey = "name" | "city" | "nextOccasion" | "created";
+type SortKey = "name" | "city" | "nextOccasion" | "updated";
 type Props = {
   people: Person[];
   showAccount: boolean;

@@ -36,7 +36,7 @@ def list_people(
     group_id: Annotated[str | None, Query(alias="groupId")] = None,
     status: Literal["ACTIVE", "ARCHIVED", "ALL"] = "ACTIVE",
     upcoming_days: Annotated[int | None, Query(alias="upcomingDays", ge=1, le=366)] = None,
-    sort: Literal["name", "city", "mobile", "created", "nextOccasion"] = "created",
+    sort: Literal["name", "city", "mobile", "created", "updated", "nextOccasion"] = "updated",
     order: Literal["asc", "desc"] | None = None,
     recipient_ids: Annotated[str | None, Query(alias="recipientIds")] = None,
 ):

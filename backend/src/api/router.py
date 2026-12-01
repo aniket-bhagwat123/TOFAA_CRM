@@ -20,6 +20,8 @@ from src.modules.gifting_requests.oms_router import router as oms_router
 from src.modules.gifting_requests.router import clients_router as gifting_clients_router
 from src.modules.gifting_requests.router import planning_router as gifting_planning_router
 from src.modules.gifting_requests.router import router as gifting_requests_router
+from src.modules.integrations.connection import public_router as connection_accept_router
+from src.modules.integrations.connection import router as connection_router
 from src.modules.integrations.router import router as integrations_router
 from src.modules.people.router import router as people_router
 from src.modules.clients.router import router as clients_router
@@ -45,6 +47,8 @@ api_router = APIRouter()
 api_router.include_router(auth_router)
 # Server to server (TOFAA Gifting OS): an API key, not a signed-in person
 api_router.include_router(integrations_router)
+api_router.include_router(connection_accept_router)  # Gifting OS accepting a connection code
+api_router.include_router(connection_router)  # admin: the Gifting OS key and address
 
 # Feature routes
 api_router.include_router(users_router)

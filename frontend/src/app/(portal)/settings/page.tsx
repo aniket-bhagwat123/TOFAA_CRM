@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { OccasionCalendarTab } from "@/components/clients/occasion-calendar-tab";
 import { QuotationTemplateTab } from "@/components/crm/quotation-template-tab";
+import { ConnectionPanel } from "@/components/settings/connection-panel";
 import { ErpTab, ListsTab, RulesTab } from "@/components/settings/rules-tabs";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -19,7 +20,7 @@ import type { StageConfig } from "@/types/crm";
 
 type Usage = { month: string; apiEnabled: boolean; messagesOut: number; messagesIn: number; clickToChatSent: number; conversations: number; estimatedCost: number };
 type Template = { id: string; name: string; purpose: string; body: string; approved: boolean };
-const TABS = ["Pipeline", "Rules", "Lists", "Quotation", "Occasions", "WhatsApp", "ERP"] as const; // people and targets are managed in Users
+const TABS = ["Pipeline", "Rules", "Lists", "Quotation", "Occasions", "WhatsApp", "ERP", "Connection"] as const; // people and targets are managed in Users
 
 function PipelineTab() {
   const stages = useApi<StageConfig[]>("/stages");
@@ -149,6 +150,7 @@ export default function SettingsPage() {
       {tab === "Rules" && <RulesTab />}
       {tab === "Lists" && <ListsTab />}
       {tab === "ERP" && <ErpTab />}
+      {tab === "Connection" && <ConnectionPanel />}
     </div>
   );
 }

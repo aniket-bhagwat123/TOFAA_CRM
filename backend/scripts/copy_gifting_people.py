@@ -129,6 +129,7 @@ def main() -> None:
     ap.add_argument("--owner", required=True, help="KAM (or admin) who owns new client accounts: full name or email")
     ap.add_argument("--apply", action="store_true", help="really write to the CRM (default: dry run)")
     ap.add_argument("--groups-only", action="store_true", help="copy only the recipient groups (people already copied)")
+    ap.add_argument("--tenant", action="append", help="copy only this Gifting OS client id (repeat for several; default: all)")
     args = ap.parse_args()
 
     env = dotenv_values(args.gifting_env)
@@ -150,7 +151,10 @@ def main() -> None:
     print(f"== {mode}\n   owner of new client accounts: {owner['full_name']} ({owner['role']})")
 
     # 1. tenants -> client accounts --------------------------------------------------------------------------------------
-    tenants = [t for t in gifting.table("tenants").select("id,name,tenant_type").execute().data if t["tenant_type"] != "INTERNAL"]
+    tenants = [t for t in gifting.table("tenants").select("id,name,tenant_type").execute().data if t["tenant_type"] != "INTERNAL"
+               and (not args.tenant or t["id"] in args.tenant)]
+    if args.tenant and len(tenants) != len(set(args.tenant)):
+        sys.exit("A --tenant id was not found in that Gifting OS database. Stopping.")
     cols = "id,name,name_key,client_since,account_owner_id,deleted_at" + (",gifting_tenant_id" if migrated else "")
     companies = crm.table("companies").select(cols).execute().data
     by_tenant = {c["gifting_tenant_id"]: c for c in companies if c.get("gifting_tenant_id")}

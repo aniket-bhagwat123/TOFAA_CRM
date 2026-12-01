@@ -222,7 +222,7 @@ def _enrich(rows: list[dict]) -> list[dict]:
 
 # --- list -------------------------------------------------------------------------------------------------------------
 
-SORTS = {"name": "name", "city": "city", "mobile": "mobile_number", "created": "created_at"}
+SORTS = {"name": "name", "city": "city", "mobile": "mobile_number", "created": "created_at", "updated": "changed_at"}
 
 
 def _search(term: str) -> str:
@@ -267,17 +267,17 @@ def list_people(user: Profile, *, company_id: str | None, page: int, limit: int,
             clauses.append(f"mobile_number.ilike.%{digits}%")
         q = q.or_(",".join(clauses))
 
-    desc = order == "desc" if order in ("asc", "desc") else sort == "created"
+    desc = order == "desc" if order in ("asc", "desc") else sort in ("created", "updated")
     start = (max(page, 1) - 1) * limit
     if upcoming_days or sort == "nextOccasion":
-        rows = _db(lambda: q.order("name").limit(MEMORY_LIMIT).execute().data)
+        rows = _db(lambda: q.order(SORTS.get(sort, "name"), desc=desc and sort in SORTS).limit(MEMORY_LIMIT).execute().data)
         today = today_ist()
         if upcoming_days:
             rows = [r for r in rows if (o := rules.next_occasion(r, today)) and o["days_away"] <= upcoming_days]
         if sort == "nextOccasion":
             rows.sort(key=lambda r: ((o := rules.next_occasion(r, today)) is None, (o or {}).get("days_away", 0)), reverse=desc)
         return {"items": _enrich(rows[start : start + limit]), "total": len(rows), "page": page, "limit": limit}
-    col = SORTS.get(sort, "created_at")
+    col = SORTS.get(sort, "changed_at")
     res = _db(lambda: q.order(col, desc=desc).order("id").range(start, start + limit - 1).execute())
     return {"items": _enrich(res.data), "total": res.count or 0, "page": page, "limit": limit}
 

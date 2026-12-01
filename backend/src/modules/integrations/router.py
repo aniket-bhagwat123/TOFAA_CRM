@@ -14,7 +14,7 @@ from src.core.config import settings
 from src.core.errors import UnauthorizedError
 from src.core.schema import ok
 from src.modules.banners import service as banners
-from src.modules.integrations import client_sync
+from src.modules.integrations import client_sync, connection
 
 log = logging.getLogger(__name__)
 MIN_KEY_LENGTH = 32
@@ -32,10 +32,18 @@ def require_gifting_os_key(x_api_key: Annotated[str | None, Header(alias="X-API-
     if len(expected) < MIN_KEY_LENGTH:
         log.warning("GIFTING_OS_API_KEY is not set (or under %s characters): integration call refused.", MIN_KEY_LENGTH)
     if not key_matches(x_api_key, expected):
+        if x_api_key:
+            connection.rejected()
         raise UnauthorizedError("A valid API key is required.")
 
 
 router = APIRouter(prefix="/integrations", tags=["integrations"], dependencies=[Depends(require_gifting_os_key)])
+
+
+@router.get("/ping")
+def ping(back: bool = False):
+    """Gifting OS testing the connection. With `back`, we also call it, so one test covers both directions."""
+    return ok(connection.ping_reply(back))
 
 
 @router.post("/clients-changed")
