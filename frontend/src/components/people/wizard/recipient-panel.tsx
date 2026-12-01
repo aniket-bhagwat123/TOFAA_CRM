@@ -25,7 +25,7 @@ type Props = {
   accounts: { id: string; name: string }[];
   defaultCompanyId?: string; // the account chosen in the list filter
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (addedId?: string) => void; // the new person's id, when one was added
 };
 
 /** Numbered steps joined by a line. A finished step shows a tick and can be clicked to go back. */
@@ -174,7 +174,7 @@ function Panel({ person, accounts, defaultCompanyId, onClose, onSaved }: Props) 
         onSaved(); onClose();
       } else {
         const outcome = await saveNew(data, photo);
-        clearDraft(key); setResult(outcome); onSaved();
+        clearDraft(key); setResult(outcome); onSaved(outcome.id);
       }
     } catch (e) {
       const current = errorData<{ reason?: string; current?: Person }>(e);

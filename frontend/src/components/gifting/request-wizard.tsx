@@ -3,12 +3,12 @@
  * New gift request: Gifting OS's three steps (Basic Details, Gift Preferences, Additional Details) with its request
  * summary and checks, in the CRM's colours. The CRM sends the finished request to TOFAA (it keeps no drafts).
  */
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, Gift, Lightbulb, Plus, ShieldCheck, Star, X } from "lucide-react";
-import Link from "next/link";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, FileText, Gift, Lightbulb, Plus, ShieldCheck, Star, UserPlus, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { RecipientPanel } from "@/components/people/wizard/recipient-panel";
 import { DatePicker } from "@/components/ui/date-picker";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
@@ -112,6 +112,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [addingPerson, setAddingPerson] = useState(false);
   const [done, setDone] = useState<{ id: string; requestCode?: string } | null>(null);
   const q = useDebounce(search, 300);
 
@@ -129,6 +130,20 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
     if (found) setPerson(found);
   }, [people.data, person, form.recipientId]);
   const addresses = useApi<PersonAddress[]>(form.recipientId ? `/people/${form.recipientId}/addresses` : null);
+  const account = clients.find((c) => c.id === form.companyId);
+  const noPeople = !!account && !search && !!people.data && !people.loading && !people.data.items.length;
+  /** Someone added from inside this form: choose them. */
+  async function personAdded(id?: string) {
+    if (!id) return;
+    setSearch("");
+    try {
+      const res = await apiClient.get<PeopleList>("/people", { params: { recipientIds: id } });
+      setPerson(res.data.items[0] ?? null);
+      set({ recipientId: id, source: form.source.startsWith("event:") ? "" : form.source, deliveryAddress: null });
+    } catch (err) { toast.error(errorMessage(err)); }
+    void people.reload();
+    void options.reload(); // their occasions become choices
+  }
   const saved = addressText(addresses.data?.find((a) => a.isDefault) ?? addresses.data?.[0]);
   const address = form.deliveryAddress ?? saved;
 
@@ -196,6 +211,11 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-0 sm:p-4">
+      {addingPerson && account && (
+        <div onSubmit={(e) => e.stopPropagation()}>
+          <RecipientPanel open person={null} accounts={[account]} defaultCompanyId={account.id} onClose={() => setAddingPerson(false)} onSaved={(id) => void personAdded(id)} />
+        </div>
+      )}
       <div role="dialog" aria-modal="true" aria-label="New gift request" className="animate-rise flex h-full w-full max-w-5xl flex-col overflow-hidden bg-white shadow-sheet sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
         <header className="flex items-start gap-3 px-5 pb-3 pt-5 sm:px-8">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand"><Gift className="h-5 w-5" /></span>
@@ -239,7 +259,13 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
                       <SelectField label="Who is it for?" required value={form.recipientId} error={errors.recipientId} placeholder={form.companyId ? "Select a recipient" : "Choose the client first"}
                         options={peopleList.map((p) => ({ value: p.id, label: `${p.name}${p.city ? ` · ${p.city}` : ""}` }))}
                         onChange={(e) => { setPerson(peopleList.find((p) => p.id === e.target.value) ?? null); set({ recipientId: e.target.value, source: form.source.startsWith("event:") ? "" : form.source, deliveryAddress: null }); }} />
-                      <Link href="/people" target="_blank" className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"><Plus className="h-3.5 w-3.5" />Add new recipient</Link>
+                      {noPeople ? (
+                        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                          <p className="text-sm font-semibold text-amber-900">{account?.name ?? "This client"} has no recipients yet.</p>
+                          <p className="mt-0.5 text-sm text-amber-800">Add the first one to continue.</p>
+                          <Button type="button" className="mt-3" onClick={() => setAddingPerson(true)}><UserPlus className="h-4 w-4" />Add a recipient</Button>
+                        </div>
+                      ) : <button type="button" disabled={!account} onClick={() => setAddingPerson(true)} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Add new recipient</button>}
                     </div>
                     <div>
                       <SelectField label="Occasion or event" required value={form.source} error={errors.source} placeholder="Select an occasion or event" options={sources} onChange={(e) => set({ source: e.target.value })} />
