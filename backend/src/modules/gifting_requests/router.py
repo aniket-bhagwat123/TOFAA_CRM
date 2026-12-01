@@ -85,7 +85,7 @@ class NewRequest(CamelModel):
     delivery_date: date
     budget_mode: Literal["SPECIFIC", "TOFAA_RECOMMEND"] = "SPECIFIC"
     budget: float | None = Field(default=None, gt=0, le=10_000_000)
-    initiated_via: Literal["DIRECTOR_WHATSAPP", "DIRECTOR_EMAIL", "DIRECTOR_CALL", "DIRECTOR_MEETING", "SELF", "HR_REQUEST", "OTHER"]
+    initiated_via: Literal["DIRECTOR_WHATSAPP", "DIRECTOR_EMAIL", "DIRECTOR_CALL", "DIRECTOR_MEETING", "SELF", "HR_REQUEST", "OTHER"] | None = None  # no longer asked; older clients may still send it
     relationship: str = Field(min_length=1, max_length=60)
     delivery_address: str | None = Field(default=None, max_length=600)
     special_instructions: str | None = Field(default=None, max_length=500)

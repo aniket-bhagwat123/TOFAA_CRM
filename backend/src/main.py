@@ -2,6 +2,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -50,6 +51,16 @@ install_people_notice(app)
 client_sync.install_client_sync(app)
 install_telemetry(app)
 register_error_handlers(app)
+
+
+@app.middleware("http")
+async def current_connection(request, call_next):
+    """Every request works with the saved Gifting OS key and address."""
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        await run_in_threadpool(connection.refresh_if_stale)
+    return await call_next(request)
+
+
 app.include_router(api_router, prefix=settings.API_V1_STR)
 # People for TOFAA Gifting OS (server to server, API key): the CRM's own People endpoints, limited to one client
 app.mount(f"{settings.API_V1_STR}/integrations/gifting", gifting_people.app)

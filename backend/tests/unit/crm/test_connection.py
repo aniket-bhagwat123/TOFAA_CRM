@@ -148,3 +148,16 @@ def test_an_expired_code_is_refused(rows):
     rows[connection.SETTINGS_ROW]["pending"]["expiresAt"] = "2000-01-01T00:00:00+00:00"
     with pytest.raises(Exception):
         connection.accept(pending, "http://localhost:9100")
+
+
+def test_a_fresh_or_idle_instance_reads_the_saved_key_before_using_it(rows, monkeypatch):
+    rows[connection.SETTINGS_ROW] = {"apiKey": KEY, "peerUrl": "http://localhost:9000"}
+    monkeypatch.setattr(connection, "_applied_at", float("-inf"))
+    connection.refresh_if_stale()
+    assert getattr(connection.settings, connection.KEY_ATTR) == KEY
+    rows[connection.SETTINGS_ROW]["apiKey"] = "n" * 48
+    connection.refresh_if_stale()  # just read: not read again yet
+    assert getattr(connection.settings, connection.KEY_ATTR) == KEY
+    monkeypatch.setattr(connection, "_applied_at", connection._applied_at - connection.REFRESH_SECONDS)
+    connection.refresh_if_stale()
+    assert getattr(connection.settings, connection.KEY_ATTR) == "n" * 48

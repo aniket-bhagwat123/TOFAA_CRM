@@ -12,6 +12,7 @@ import json
 import logging
 import secrets
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -56,6 +57,7 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _ENV = {"key": getattr(settings, KEY_ATTR) or "", "url": getattr(settings, URL_ATTR) or ""}
 _log_lock = threading.Lock()
 _last_rejected = 0.0
+_applied_at = float("-inf")
 
 
 def _now() -> str:
@@ -73,6 +75,8 @@ def _write(row: str, value: dict) -> None:
 
 def apply() -> dict | None:
     """Put the saved key and address into `settings`. None = storage unreadable: whatever is in use stays."""
+    global _applied_at
+    _applied_at = time.monotonic()
     try:
         saved = _read(SETTINGS_ROW)
     except Exception as exc:  # noqa: BLE001 - database down or table not created yet
@@ -85,6 +89,13 @@ def apply() -> dict | None:
     except Exception:  # noqa: BLE001
         log.exception("could not start work that depends on the connection")
     return saved
+
+
+def refresh_if_stale() -> None:
+    """Run before each request. Serverless hosting may skip start-up or pause the background loop, so a fresh or idle
+    instance reads the saved connection here before it uses a key."""
+    if time.monotonic() - _applied_at >= REFRESH_SECONDS:
+        apply()
 
 
 def start() -> None:
