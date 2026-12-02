@@ -49,6 +49,28 @@ export function normaliseMobile(value: string): string {
   return /^[6-9]\d{9}$/.test(compact) ? `+91${compact}` : compact;
 }
 const MOBILE_OK = /^\+?[1-9][0-9]{7,14}$/;
+
+/** Digits each country code allows after it (and what they must start with), so "+91" takes exactly 10 digits. */
+export const MOBILE_RULES: Record<string, { digits: number; start: RegExp; label: string }> = {
+  "+91": { digits: 10, start: /^[6-9]/, label: "India" },
+  "+1": { digits: 10, start: /^[2-9]/, label: "US/Canada" },
+  "+44": { digits: 10, start: /^7/, label: "UK" },
+  "+971": { digits: 9, start: /^5/, label: "UAE" },
+  "+65": { digits: 8, start: /^[3689]/, label: "Singapore" },
+  "+61": { digits: 9, start: /^4/, label: "Australia" },
+};
+export const maxMobileDigits = (code: string) => MOBILE_RULES[code]?.digits ?? 14;
+/** A message when the number does not fit its country code, else "". A number with no code is read as +91. */
+export function mobileProblem(value: string): string {
+  const text = value.replace(/[\s()-]/g, "");
+  const code = Object.keys(MOBILE_RULES).sort((a, b) => b.length - a.length).find((c) => text.startsWith(c));
+  const rule = MOBILE_RULES[code ?? "+91"];
+  const digits = code ? text.slice(code.length) : text.replace(/^\+/, "");
+  if (!/^\d+$/.test(digits)) return "Enter digits only.";
+  if (digits.length !== rule.digits) return `A ${code ?? "+91"} number must be exactly ${rule.digits} digits.`;
+  if (!rule.start.test(digits)) return `Enter a valid ${rule.label} mobile number.`;
+  return "";
+}
 const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export type Errors = Record<string, string>;
@@ -60,7 +82,7 @@ export function validateDetails(data: WizardData, adding: boolean): Errors {
   if (!d.name.trim()) errors.name = "Please enter the full name.";
   else if (d.name.trim().length > 200) errors.name = "That name is too long.";
   if (!d.mobile.trim()) errors.mobile = "Please enter the mobile number.";
-  else if (!MOBILE_OK.test(normaliseMobile(d.mobile))) errors.mobile = "Enter a mobile number like 98765 43210.";
+  else if (mobileProblem(d.mobile)) errors.mobile = mobileProblem(d.mobile);
   if (d.email.trim() && !EMAIL_OK.test(d.email.trim())) errors.email = "Enter an email like name@company.com.";
   if (d.designation.length > 120) errors.designation = "Keep this under 120 characters.";
   for (const key of ["budget", "birthdayBudget", "anniversaryBudget"] as const) if (d[key].trim() && !(Number(d[key]) >= 0)) errors[key] = "Enter an amount.";

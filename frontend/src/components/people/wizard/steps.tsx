@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { Duplicate } from "@/types/people";
 import { mobileText, RELATIONSHIPS } from "../labels";
 import {
-  type Address, COUNTRY_CODES, type Details, type Errors, type GroupRef, newKey, type Occasion, OCCASION_TYPES, occasionLabel, type Preferences,
+  type Address, COUNTRY_CODES, maxMobileDigits, type Details, type Errors, type GroupRef, newKey, type Occasion, OCCASION_TYPES, occasionLabel, type Preferences,
   validateOccasion, type WizardData,
 } from "./types";
 
@@ -53,7 +53,7 @@ function MobileField({ value, error, onChange }: { value: string; error?: string
   const found = [...COUNTRY_CODES].sort((a, b) => b.length - a.length).find((c) => text.startsWith(c));
   const code = found ?? "+91";
   const number = found ? text.slice(found.length) : text.replace(/^\+/, "");
-  const set = (c: string, n: string) => { const digits = n.replace(/\D/g, "").slice(0, 14); onChange(digits ? `${c}${digits}` : ""); };
+  const set = (c: string, n: string) => { const digits = n.replace(/\D/g, "").slice(0, maxMobileDigits(c)); onChange(digits ? `${c}${digits}` : ""); };
   return (
     <div className="space-y-1">
       <label htmlFor="wz-mobile" className="block text-sm font-medium text-slate-700">Mobile number<RequiredMark /></label>
@@ -61,7 +61,7 @@ function MobileField({ value, error, onChange }: { value: string; error?: string
         <select aria-label="Country code" value={code} onChange={(e) => set(e.target.value, number)} className="border-r border-slate-200 bg-transparent px-2 text-sm outline-none">
           {COUNTRY_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <input id="wz-mobile" type="tel" inputMode="numeric" placeholder="Enter mobile number" value={number} aria-invalid={!!error || undefined} onChange={(e) => set(code, e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none" />
+        <input id="wz-mobile" type="tel" inputMode="numeric" maxLength={maxMobileDigits(code)} placeholder="Enter mobile number" value={number} aria-invalid={!!error || undefined} onChange={(e) => set(code, e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none" />
       </div>
       {error && <span role="alert" className="block text-xs font-medium text-red-600">{error}</span>}
     </div>
@@ -115,7 +115,6 @@ export function DetailsStep({ data, errors, photoUrl, accounts, askClient, group
   const [more, setMore] = useState(false);
   const field = (key: keyof Details) => ({ value: d[key] as string, error: errors[key], onChange: (e: { target: { value: string } }) => onDetails({ [key]: e.target.value }) });
   const hidden = ["designation", "budget", "birthdayBudget", "anniversaryBudget"].some((k) => errors[k]);
-  const sameMobile = duplicates.some((m) => m.reasons.includes("SAME_MOBILE"));
   return (
     <div className="space-y-5">
       <PhotoPicker name={d.name} src={photoUrl} onPick={onPhoto} />
@@ -175,10 +174,7 @@ export function DetailsStep({ data, errors, photoUrl, accounts, askClient, group
               </li>
             ))}
           </ul>
-          {sameMobile
-            ? <p className="mt-3 text-xs text-amber-800">Two people of one client can&apos;t share a mobile number.</p>
-            : <Button type="button" variant="secondary" className={cn(SMALL, "mt-3")} onClick={onConfirmDifferent}>This is a different person — continue</Button>}
-          <p className="mt-2 text-xs text-amber-800">To avoid duplicates, cancel and open the existing recipient instead.</p>
+          <p className="mt-3 text-xs text-amber-800">Two people of one client can&apos;t share a mobile number. Change the number, or open the existing recipient instead.</p>
         </div>
       )}
     </div>

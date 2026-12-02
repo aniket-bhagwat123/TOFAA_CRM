@@ -163,7 +163,7 @@ def _mobile(raw: str | None) -> tuple[str | None, str | None]:
     if ten:
         return f"+91{ten}", phone_key(ten)
     digits = "+" + re.sub(r"\D", "", raw) if raw.strip().startswith("+") else re.sub(r"\D", "", raw)
-    if not INTL.match(digits):
+    if not INTL.match(digits) or (digits.startswith("+91") and not re.fullmatch(r"\+91[6-9]\d{9}", digits)):
         raise AppError("Enter a valid mobile number, for example 98765 43210 or +44 7700 900123.",
                        {"errors": [{"field": "mobileNumber", "message": "Enter a valid mobile number"}]}, 422)
     return digits, phone_key(digits)
@@ -304,31 +304,16 @@ def summary(user: Profile, company_id: str | None) -> dict:
 # --- duplicates ------------------------------------------------------------------------------------------------------
 
 def find_duplicates(user: Profile, company_id: str, name: str | None, mobile: str | None, email: str | None, exclude_id: str | None = None) -> list[dict]:
-    """Same mobile, same email, or a similar name in the same account: likely the same person."""
+    """Same mobile number in the same account. Names and emails may repeat; only the mobile number must be unique."""
     client_account(user, company_id)
     db = get_service_client()
-    clauses = []
     mk = phone_key(mobile) if mobile else None
-    ek = email_key(email)
-    if mk:
-        clauses.append(f"mobile_key.eq.{mk}")
-    if ek:
-        clauses.append(f"email.ilike.{ek}")
-    if name and len(name.strip()) >= 3:
-        clauses.append(f"name.ilike.%{_search(name)}%")
-    if not clauses:
+    if not mk:
         return []
     rows = _db(lambda: db.table("recipients").select("id,name,mobile_number,mobile_key,email,city,status").eq("company_id", company_id)
-               .is_("deleted_at", "null").or_(",".join(clauses)).limit(20).execute().data)
-    out = []
-    for r in rows:
-        if r["id"] == exclude_id:
-            continue
-        reasons = [x for x, hit in (("SAME_MOBILE", mk and r.get("mobile_key") == mk), ("SAME_EMAIL", ek and email_key(r.get("email")) == ek),
-                                    ("SAME_NAME", name and name.strip().lower() in (r.get("name") or "").lower())) if hit]
-        if reasons:
-            out.append({k: r[k] for k in ("id", "name", "mobile_number", "email", "city", "status")} | {"reasons": reasons})
-    return out
+               .is_("deleted_at", "null").eq("mobile_key", mk).limit(20).execute().data)
+    return [{k: r[k] for k in ("id", "name", "mobile_number", "email", "city", "status")} | {"reasons": ["SAME_MOBILE"]}
+            for r in rows if r["id"] != exclude_id]
 
 
 # --- create / read / update / delete ----------------------------------------------------------------------------------
