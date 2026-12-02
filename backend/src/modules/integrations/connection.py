@@ -261,6 +261,18 @@ def test_connection(user=Depends(require_admin)):
     return ok({**state(), "lastCheck": result})
 
 
+class AddressIn(BaseModel):
+    peer_url: str = Field(alias="peerUrl", min_length=1, max_length=300)
+
+
+@router.put("/address")
+def set_address(body: AddressIn, user=Depends(require_admin)):
+    """The admin types the other app's address. Saved in the database, so no environment change or redeploy is needed."""
+    url = clean_url(body.peer_url)
+    _save({"peerUrl": url}, user.email or str(user.id), f"The {PEER_NAME} address was set to {url}")
+    return ok(state(), "Address saved.")
+
+
 def ping_reply(back: bool) -> dict:
     """The answer to the other app (its key is checked by the route). With `back`, we call it too and report."""
     return {"app": APP, "back": {"code": _ping(False)[0]} if back else None}
