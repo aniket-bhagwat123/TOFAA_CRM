@@ -12,3 +12,6 @@ uv run pytest
 
 Docs: http://localhost:8000/api/v1/docs (disabled when `ENVIRONMENT=production`).
 See `../PROJECT_STRUCTURE.md` for the module pattern.
+
+
+Thank you. 
