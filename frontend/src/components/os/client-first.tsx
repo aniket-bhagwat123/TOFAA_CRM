@@ -52,7 +52,7 @@ export function useClientFirst({ active, fixed, accounts, onCancel }: { active: 
   const name = chosen ? list.find((c) => c.id === chosen)?.name : undefined;
   const dialog = !active ? null
     : !clientId ? <ClientDialog clients={list} loading={!accounts && !linked.data && !linked.error} error={linked.data ? null : linked.error} onPick={setChosen} onCancel={onCancel} />
-      : name ? createPortal(<p role="status" className="pointer-events-none fixed left-1/2 top-3 z-[75] -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white shadow-float">Client: {name}</p>, document.body)
+      : name ? createPortal(<p role="status" className="pointer-events-none fixed left-1/2 top-3 z-[75] [body:has([data-side-panel])_&]:hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white shadow-float">Client: {name}</p>, document.body)
         : null;
   return { ready: !!clientId, clientId, accounts: offered, dialog };
 }

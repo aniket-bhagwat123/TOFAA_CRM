@@ -24,6 +24,7 @@ type Props = {
   person: Person | null; // editing this one; null = adding
   accounts: { id: string; name: string }[];
   defaultCompanyId?: string; // the account chosen in the list filter
+  initialName?: string; // adding: the name already typed in a search that did not find them
   onClose: () => void;
   onSaved: (addedId?: string) => void; // the new person's id, when one was added
 };
@@ -54,8 +55,8 @@ function Stepper({ steps, current, reached, onGo }: { steps: string[]; current: 
 }
 
 /** The panel at the right of the screen: header, steps, the form that scrolls, and a footer that stays. */
-function SidePanel({ title, description, icon, stepper, footer, onSubmit, onClose, children }: {
-  title: string; description: string; icon: ReactNode; stepper?: ReactNode; footer: ReactNode; onSubmit?: (e: FormEvent) => void; onClose: () => void; children: ReactNode;
+function SidePanel({ client, title, description, icon, stepper, footer, onSubmit, onClose, children }: {
+  client?: string; title: string; description: string; icon: ReactNode; stepper?: ReactNode; footer: ReactNode; onSubmit?: (e: FormEvent) => void; onClose: () => void; children: ReactNode;
 }) {
   useEffect(() => {
     const previous = document.body.style.overflow;
@@ -65,12 +66,12 @@ function SidePanel({ title, description, icon, stepper, footer, onSubmit, onClos
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", key); };
   }, [onClose]);
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div data-side-panel className="fixed inset-0 z-50 flex justify-end bg-slate-900/40" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-label={title} noValidate onSubmit={(e) => { e.preventDefault(); onSubmit?.(e); }} className="animate-rise flex h-full w-full max-w-2xl flex-col bg-white shadow-sheet">
         <header className="shrink-0 space-y-4 border-b border-slate-200 px-5 py-4 sm:px-7">
           <div className="flex items-start gap-3">
             <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">{icon}</span>
-            <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold text-slate-900">{title}</h2><p className="text-sm text-slate-500">{description}</p></div>
+            <div className="min-w-0 flex-1"><h2 className="text-lg font-semibold text-slate-900">{title}</h2><p className="text-sm text-slate-500">{description}</p>{client && <p className="mt-1.5 inline-block max-w-full truncate rounded-full bg-brand px-3 py-0.5 text-xs font-semibold text-white">Client: {client}</p>}</div>
             <button type="button" aria-label="Close" onClick={onClose} className="pressable rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
           </div>
           {stepper}
@@ -88,13 +89,14 @@ export function RecipientPanel(props: Props) {
   return props.open ? <Panel {...props} /> : null;
 }
 
-function Panel({ person, accounts, defaultCompanyId, onClose, onSaved }: Props) {
+function Panel({ person, accounts, defaultCompanyId, initialName, onClose, onSaved }: Props) {
   const editing = !!person;
   const userId = useAppSelector((s) => s.auth.session?.profile.id);
   const key = draftKey(userId);
   const startCompany = defaultCompanyId ?? (accounts.length === 1 ? accounts[0].id : "");
 
-  const [data, setData] = useState<WizardData>({ ...EMPTY, companyId: person?.companyId ?? startCompany });
+  const [first] = useState<WizardData>(() => ({ ...EMPTY, companyId: person?.companyId ?? startCompany, details: { ...EMPTY.details, name: initialName ?? "" } }));
+  const [data, setData] = useState<WizardData>(first);
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
   const [errors, setErrors] = useState<Errors>({});
@@ -195,9 +197,9 @@ function Panel({ person, accounts, defaultCompanyId, onClose, onSaved }: Props) 
   }
 
   const close = useCallback(() => {
-    if (!editing && !result && hasContent(data)) setLeaving(true);
+    if (!editing && !result && hasContent(data) && !(resume && data === first)) setLeaving(true);
     else onClose();
-  }, [editing, result, data, onClose]);
+  }, [editing, result, data, resume, first, onClose]);
   const startAgain = () => { clearDraft(key); setStep(0); setReached(0); setData({ ...EMPTY, companyId: startCompany }); setPhoto(null); setDuplicates([]); setErrors({}); setResult(null); setSavedAt(null); };
 
   if (result) {
@@ -225,7 +227,7 @@ function Panel({ person, accounts, defaultCompanyId, onClose, onSaved }: Props) 
   const existingPhoto = photoUrl ?? person?.photoUrl ?? null;
 
   return (
-    <SidePanel title={editing ? "Edit Recipient" : "Add Recipient"} description={editing ? `Updating ${person.name}'s profile.` : "Create a new recipient profile."}
+    <SidePanel client={accounts.find((a) => a.id === data.companyId)?.name} title={editing ? "Edit Recipient" : "Add Recipient"} description={editing ? `Updating ${person.name}'s profile.` : "Create a new recipient profile."}
       icon={editing ? <UserRoundPen className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />} onClose={close} onSubmit={() => void submit()}
       stepper={<Stepper steps={labels} current={step} reached={editing ? LAST : reached} onGo={(s) => { if (!locked) go(s); }} />}
       footer={leaving ? (

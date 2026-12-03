@@ -22,6 +22,7 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import type { PlanningOptions } from "@/types/gifting";
 import type { PeopleList, Person, PersonAddress } from "@/types/people";
 import { budgetLabel, day, GIFT_PURPOSES, GIFT_STYLES, INTERESTS, labelFrom, parseBudget, RELATIONSHIP_OPTIONS, shortDay } from "./shared";
+import { RecipientPicker } from "./recipient-picker";
 
 type Style = "PREMIUM" | "THOUGHTFUL" | "PERSONALISED";
 type Form = {
@@ -112,7 +113,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [addingPerson, setAddingPerson] = useState(false);
+  const [addingPerson, setAddingPerson] = useState<string | null>(null); // the name the new recipient starts with
   const [done, setDone] = useState<{ id: string; requestCode?: string } | null>(null);
   const q = useDebounce(search, 300);
 
@@ -155,7 +156,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
   const budget = parseBudget(form.budget);
   const range = budget && budget !== "invalid" && form.budgetMode === "SPECIFIC" ? budget : null;
   const budgetSummary = form.budgetMode === "TOFAA_RECOMMEND" ? "TOFAA to recommend" : range ? budgetLabel({ budgetMode: "SPECIFIC", budgetMin: range.min, budgetMax: range.max }) : "";
-  const peopleList = [...(person && !people.data?.items.some((p) => p.id === person.id) ? [person] : []), ...(people.data?.items ?? [])];
+  const peopleList = [...(person && !q && !people.data?.items.some((p) => p.id === person.id) ? [person] : []), ...(people.data?.items ?? [])];
 
   function check(target: number): Errors {
     const next: Errors = {};
@@ -211,9 +212,9 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-0 sm:p-4">
-      {addingPerson && account && (
+      {addingPerson !== null && account && (
         <div onSubmit={(e) => e.stopPropagation()}>
-          <RecipientPanel open person={null} accounts={[account]} defaultCompanyId={account.id} onClose={() => setAddingPerson(false)} onSaved={(id) => void personAdded(id)} />
+          <RecipientPanel open person={null} accounts={[account]} defaultCompanyId={account.id} initialName={addingPerson} onClose={() => setAddingPerson(null)} onSaved={(id) => void personAdded(id)} />
         </div>
       )}
       <div role="dialog" aria-modal="true" aria-label="New gift request" className="animate-rise flex h-full w-full max-w-5xl flex-col overflow-hidden bg-white shadow-sheet sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
@@ -252,20 +253,21 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
                   <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
                     {clients.length !== 1 && (
                       <div className="md:col-span-2"><SelectField label="Client" required value={form.companyId} error={errors.companyId} placeholder="Choose a client" options={clients.map((c) => ({ value: c.id, label: c.name }))}
-                        onChange={(e) => { setPerson(null); set({ companyId: e.target.value, recipientId: "", source: "", deliveryAddress: null }); }} /></div>
+                        onChange={(e) => { setPerson(null); setSearch(""); set({ companyId: e.target.value, recipientId: "", source: "", deliveryAddress: null }); }} /></div>
                     )}
                     <div className="space-y-2">
-                      <InputField label="Search recipient" value={search} onChange={(e) => setSearch(e.target.value)} disabled={!form.companyId} />
-                      <SelectField label="Who is it for?" required value={form.recipientId} error={errors.recipientId} placeholder={form.companyId ? "Select a recipient" : "Choose the client first"}
-                        options={peopleList.map((p) => ({ value: p.id, label: `${p.name}${p.city ? ` · ${p.city}` : ""}` }))}
-                        onChange={(e) => { setPerson(peopleList.find((p) => p.id === e.target.value) ?? null); set({ recipientId: e.target.value, source: form.source.startsWith("event:") ? "" : form.source, deliveryAddress: null }); }} />
+                      <RecipientPicker companyId={form.companyId} selected={person} error={errors.recipientId} search={search} onSearch={setSearch}
+                        // while the typed term is still on its way, the old list is not its answer
+                        people={search === q ? peopleList : []} loading={search !== q || people.loading}
+                        onAdd={setAddingPerson}
+                        onSelect={(p) => { setPerson(p); set({ recipientId: p.id, source: form.source.startsWith("event:") ? "" : form.source, deliveryAddress: null }); }} />
                       {noPeople ? (
                         <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                           <p className="text-sm font-semibold text-amber-900">{account?.name ?? "This client"} has no recipients yet.</p>
                           <p className="mt-0.5 text-sm text-amber-800">Add the first one to continue.</p>
-                          <Button type="button" className="mt-3" onClick={() => setAddingPerson(true)}><UserPlus className="h-4 w-4" />Add a recipient</Button>
+                          <Button type="button" className="mt-3" onClick={() => setAddingPerson("")}><UserPlus className="h-4 w-4" />Add a recipient</Button>
                         </div>
-                      ) : <button type="button" disabled={!account} onClick={() => setAddingPerson(true)} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Add new recipient</button>}
+                      ) : <button type="button" disabled={!account} onClick={() => setAddingPerson("")} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Add new recipient</button>}
                     </div>
                     <div>
                       <SelectField label="Occasion or event" required value={form.source} error={errors.source} placeholder="Select an occasion or event" options={sources} onChange={(e) => set({ source: e.target.value })} />
