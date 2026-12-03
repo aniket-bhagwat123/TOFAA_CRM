@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import type { Paged } from "@/types/api";
 import type { AssignableUser, Lead, StageKey } from "@/types/crm";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Column = { key: string; label: string; stages: StageKey[]; dropTo: StageKey };
 type View = "board" | "table";
@@ -188,6 +189,11 @@ export default function LeadsPage() {
           action={filtering ? undefined
             : <><Button variant="secondary" onClick={() => setImportOpen(true)}><FileUp className="h-4 w-4" /> Import</Button>{addButton}</>}
         />
+      )}
+
+      {active.data && isEmpty && (
+        <DidYouMean term={search} onPick={(v) => reset(() => setSearch(v))} watch={JSON.stringify({ ...common, search: "" })}
+          load={() => listNames("/leads", { ...common, search: "" }, (l: Lead) => [l.company.name, l.contact.name])} />
       )}
 
       {view === "board" && board.data && !isEmpty && (

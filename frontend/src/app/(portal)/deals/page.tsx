@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import type { AssignableUser, Lead } from "@/types/crm";
 import type { OrderStatus } from "@/types/orders";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Step = "production" | "quality_check" | "dispatched" | "delivered";
 type Order = Lead & {
@@ -92,6 +93,11 @@ export default function OrdersPage() {
       {list.loading && !list.data && (layout === "board" ? <BoardSkeleton /> : <TableSkeleton columns={7} rows={8} />)}
       {list.error && !list.data && <StateView kind="error" message={list.error} onRetry={() => void list.reload()} />}
       {list.data && list.data.items.length === 0 && <StateView kind="empty" title="No deals" message={q || status || owner ? "Try a different search or filter." : "A deal appears here once its OMS handover starts or it is Won."} />}
+
+      {list.data && list.data.items.length === 0 && (
+        <DidYouMean term={search} onPick={(name) => reset(() => setSearch(name))} watch={`${status}|${owner}`}
+          load={() => listNames("/orders", { status, ownerId: owner }, (o: Order) => [o.company.name, o.contact.name])} />
+      )}
 
       {layout === "board" ? (
         <ul className="space-y-3">

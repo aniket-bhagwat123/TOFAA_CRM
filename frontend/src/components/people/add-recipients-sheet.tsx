@@ -10,6 +10,7 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { errorMessage } from "@/services/api-client";
 import type { PeopleGroup, PeopleList, Person } from "@/types/people";
 import { mobileText } from "./labels";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 /** Pick more people of the group's client to put in an existing group. Only people not in it yet are offered. */
 export function AddRecipientsSheet({ group, onClose, onSubmit }: {
@@ -48,7 +49,7 @@ export function AddRecipientsSheet({ group, onClose, onSubmit }: {
         <SearchInput className="sm:w-full" value={search} onChange={setSearch} placeholder="Search by name, mobile or city" />
         <div className="overflow-hidden rounded-xl border border-slate-200">
           {loading ? <div className="space-y-2 p-4" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100" />)}</div>
-            : !available.length ? <p className="px-4 py-10 text-center text-sm text-slate-500">{q ? "No people match your search." : (people.data?.items.length ? "Everyone is already in this group." : "This client has no people yet.")}</p>
+            : !available.length ? <><p className="px-4 py-10 text-center text-sm text-slate-500">{q ? "No people match your search." : (people.data?.items.length ? "Everyone is already in this group." : "This client has no people yet.")}</p><DidYouMean term={q ? search : ""} onPick={setSearch} watch={group?.companyId} load={() => listNames("/people", { companyId: group?.companyId }, (x: { name: string }) => x.name)} /></>
               : <>
                 <label className="flex cursor-pointer items-center gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800">
                   <input type="checkbox" checked={allShown} onChange={toggleShown} className="h-4 w-4 rounded border-slate-300 text-brand" />

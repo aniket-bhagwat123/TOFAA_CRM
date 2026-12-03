@@ -15,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { HistoryEntry, Person, PersonAddress, PersonLink, PersonPreferences } from "@/types/people";
 import { ACTIONS, ADDRESS_LABELS, LINK_TYPES, mobileText, relationshipOf } from "./labels";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
+import { PinAssist } from "@/components/ui/pin-assist";
 
 type Tab = "details" | "addresses" | "preferences" | "relationships" | "history";
 const TABS: { key: Tab; label: string }[] = [
@@ -195,7 +197,7 @@ function Addresses({ id, onChanged }: { id: string; onChanged: () => void }) {
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Type" value={f.label} onChange={(e) => setF((x) => ({ ...x, label: e.target.value }))} options={ADDRESS_LABELS} />
-          <InputField label="PIN code" required inputMode="numeric" maxLength={6} {...field("postalCode")} />
+          <PinAssist pin={String(f.postalCode)} city={String(f.city)} onFill={(found) => { setF((x) => ({ ...x, postalCode: found.pin, state: found.state, ...(found.city && { city: found.city }) })); setErrors((x) => ({ ...x, postalCode: "", city: "", state: "" })); }}><InputField label="PIN code" required inputMode="numeric" maxLength={6} {...field("postalCode")} /></PinAssist>
         </div>
         <InputField label="Address line 1" required {...field("addressLine1")} />
         <InputField label="Address line 2" {...field("addressLine2")} />
@@ -310,6 +312,9 @@ function Links({ p, onChanged }: { p: Person; onChanged: () => void }) {
               className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-slate-50"><span>{c.name}</span><span className="text-xs text-slate-400">{mobileText(c.mobileNumber)}</span></button></li>
           ))}
         </ul>
+      )}
+      {q.trim().length >= 2 && found.data && !found.loading && found.data.items.length === 0 && (
+        <DidYouMean term={q} onPick={setQ} watch={p.companyId} load={() => listNames("/people", { companyId: p.companyId, status: "ALL" }, (x: Person) => (x.id === p.id ? null : x.name))} />
       )}
       <Button onClick={() => void save()} loading={busy} className="w-full">Save relationships</Button>
     </div>

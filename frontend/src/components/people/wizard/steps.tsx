@@ -14,9 +14,11 @@ import { cn } from "@/lib/utils";
 import type { Duplicate } from "@/types/people";
 import { mobileText, RELATIONSHIPS } from "../labels";
 import {
-  type Address, COUNTRY_CODES, maxMobileDigits, type Details, type Errors, type GroupRef, newKey, type Occasion, OCCASION_TYPES, occasionLabel, type Preferences,
+  type Address, type Details, type Errors, type GroupRef, newKey, type Occasion, OCCASION_TYPES, occasionLabel, type Preferences,
   validateOccasion, type WizardData,
 } from "./types";
+import { PhoneField } from "@/components/ui/phone-input";
+import { PinAssist } from "@/components/ui/pin-assist";
 
 const BOX = "rounded-xl border border-slate-200 px-4 py-3";
 const CHECK = "h-4 w-4 rounded border-slate-300 text-brand";
@@ -43,27 +45,6 @@ function PhotoPicker({ name, src, onPick }: { name: string; src: string | null; 
         </div>
         <p className="mt-1.5 text-xs text-slate-500">PNG, JPG or WebP, up to 2 MB.</p>
       </div>
-    </div>
-  );
-}
-
-/** A country code and the number, as in Gifting OS. */
-function MobileField({ value, error, onChange }: { value: string; error?: string; onChange: (v: string) => void }) {
-  const text = value.replace(/[\s()-]/g, "");
-  const found = [...COUNTRY_CODES].sort((a, b) => b.length - a.length).find((c) => text.startsWith(c));
-  const code = found ?? "+91";
-  const number = found ? text.slice(found.length) : text.replace(/^\+/, "");
-  const set = (c: string, n: string) => { const digits = n.replace(/\D/g, "").slice(0, maxMobileDigits(c)); onChange(digits ? `${c}${digits}` : ""); };
-  return (
-    <div className="space-y-1">
-      <label htmlFor="wz-mobile" className="block text-sm font-medium text-slate-700">Mobile number<RequiredMark /></label>
-      <div className={cn("flex overflow-hidden rounded-xl border bg-white focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15", error ? "border-red-400 ring-4 ring-red-100" : "border-slate-300/80")}>
-        <select aria-label="Country code" value={code} onChange={(e) => set(e.target.value, number)} className="border-r border-slate-200 bg-transparent px-2 text-sm outline-none">
-          {COUNTRY_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-        <input id="wz-mobile" type="tel" inputMode="numeric" maxLength={maxMobileDigits(code)} placeholder="Enter mobile number" value={number} aria-invalid={!!error || undefined} onChange={(e) => set(code, e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none" />
-      </div>
-      {error && <span role="alert" className="block text-xs font-medium text-red-600">{error}</span>}
     </div>
   );
 }
@@ -126,7 +107,7 @@ export function DetailsStep({ data, errors, photoUrl, accounts, askClient, group
           </div>
         )}
         <div className="sm:col-span-2"><InputField label="Full name" required autoComplete="off" {...field("name")} /></div>
-        <MobileField value={d.mobile} error={errors.mobile} onChange={(mobile) => onDetails({ mobile })} />
+        <PhoneField label="Mobile number" required value={d.mobile} error={errors.mobile} onChange={(mobile) => onDetails({ mobile })} />
         <InputField label="Email address (optional)" type="email" {...field("email")} />
         <div className="sm:col-span-2"><GroupPicker groups={groups} groupIds={data.groupIds} newGroupName={data.newGroupName} onChange={onChange} /></div>
       </div>
@@ -274,7 +255,7 @@ function AddressFields({ value, errors, prefix, onChange }: { value: Address; er
       <div className="sm:col-span-2"><InputField label="Address line 2" maxLength={300} {...field("line2")} /></div>
       <InputField label="City" maxLength={100} {...field("city")} />
       <InputField label="State" maxLength={100} {...field("state")} />
-      <InputField label="PIN code" inputMode="numeric" maxLength={6} {...field("postalCode")} />
+      <PinAssist pin={value.postalCode} city={value.city} onFill={(found) => onChange({ ...value, postalCode: found.pin, state: found.state, ...(found.city && { city: found.city }) })}><InputField label="PIN code" inputMode="numeric" maxLength={6} {...field("postalCode")} /></PinAssist>
     </div>
   );
 }

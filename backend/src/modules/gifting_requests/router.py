@@ -39,11 +39,16 @@ def search(
     company_id: Annotated[str | None, Query(alias="companyId")] = None,
     status: Status | None = None,
     search: Annotated[str | None, Query(max_length=100)] = None,
+    group_id: Annotated[UUID | None, Query(alias="groupId")] = None,
+    recipient_id: Annotated[UUID | None, Query(alias="recipientId")] = None,
+    date_from: Annotated[date | None, Query(alias="dateFrom")] = None,
+    date_to: Annotated[date | None, Query(alias="dateTo")] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ):
     # Not passed through core.schema.ok(): Gifting OS already answers in camelCase, and its data must stay as it is.
-    return {"data": service.search(user, company_id=company_id, status=status, search=search, page=page, limit=limit), "message": "OK"}
+    return {"data": service.search(user, company_id=company_id, status=status, search=search, page=page, limit=limit, group_id=str(group_id) if group_id else None,
+                                   recipient_id=str(recipient_id) if recipient_id else None, date_from=date_from, date_to=date_to), "message": "OK"}
 
 
 @router.get("/{request_id}")

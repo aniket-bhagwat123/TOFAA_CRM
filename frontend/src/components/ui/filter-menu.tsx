@@ -8,6 +8,7 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 export type FilterOption = { value: string; label: string; hint?: string };
 
@@ -24,7 +25,7 @@ export function FilterMenu({ icon, label, value, options, onChange, searchable, 
 
   return (
     <>
-      <button ref={anchor} type="button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}
+      <button ref={anchor} type="button" title={selected?.label} aria-label={label} aria-haspopup="listbox" aria-expanded={open} onClick={() => (open ? close() : setOpen(true))}
         className={cn(
           "pressable flex h-10 w-full shrink-0 items-center gap-2 rounded-xl border bg-white px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand/25 sm:w-auto",
           value ? "border-brand bg-brand-soft text-brand" : open ? "border-brand text-slate-800" : "border-slate-300/80 text-slate-800 hover:bg-slate-50",
@@ -54,6 +55,7 @@ export function FilterMenu({ icon, label, value, options, onChange, searchable, 
             </button>
           ))}
           {!shown.length && <p className="p-3 text-sm text-slate-500">No matches.</p>}
+          {!shown.length && <DidYouMean inline term={term} names={options.map((o) => o.label)} onPick={setTerm} />}
         </div>
       </Popover>
     </>

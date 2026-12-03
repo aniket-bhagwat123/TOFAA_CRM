@@ -21,6 +21,7 @@ import { useAppSelector } from "@/store/hooks";
 import type { Paged } from "@/types/api";
 import type { AssignableUser, QuotationStatus } from "@/types/crm";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Row = {
   id: string; leadId: string; number: string; version: number; status: QuotationStatus; total: number; discountPct?: number;
@@ -69,6 +70,10 @@ export default function QuotationsPage() {
       {list.loading && !list.data && <TableSkeleton columns={6} rows={8} />}
       {list.error && !list.data && <StateView kind="error" message={list.error} onRetry={() => void list.reload()} />}
       {list.data && list.data.items.length === 0 && <StateView kind="empty" title="No quotations" message={q || status || owner ? "Try a different search or filter." : "Quotations made on leads show up here."} />}
+      {list.data && list.data.items.length === 0 && (
+        <DidYouMean term={search} onPick={(name) => reset(() => setSearch(name))} watch={`${status}|${owner}`}
+          load={() => listNames("/quotations", { status, ownerId: owner }, (r: Row) => [r.lead.company?.name, r.lead.contact?.name])} />
+      )}
       {list.data && list.data.items.length > 0 && (
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
           <Table>

@@ -17,6 +17,7 @@ from src.core.supabase import get_service_client
 from src.core.telemetry import install_telemetry
 from src.modules.integrations import client_sync, connection, gifting_people
 from src.modules.integrations.people_notice import install_people_notice
+from src.modules.notifications import reminders
 
 
 @asynccontextmanager
@@ -25,6 +26,7 @@ async def lifespan(_: FastAPI):
         warmup.start()
         connection.start()  # saved API key and address, before anything that calls Gifting OS
         client_sync.worker.start()
+        reminders.start()
     yield
 
 

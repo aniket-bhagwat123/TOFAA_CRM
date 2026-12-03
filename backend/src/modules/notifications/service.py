@@ -3,19 +3,32 @@
 Covers: meeting starting soon, morning summary, overdue follow-ups, end-of-day check.
 Background push (app closed) needs a scheduler plus web-push keys and is not part of this slice.
 """
+import logging
 from datetime import date, datetime, time, timedelta
 
 from src.modules.gifting_requests import service as gifting_requests
-from src.core import cache
+from src.core import cache, email
 from src.core.dates import IST, now_ist, today_ist
 from src.core.parallel import par
 from src.core.supabase import get_service_client
 from src.core.soft_delete import live
 from src.modules.auth.schemas import Profile, Role
 
+log = logging.getLogger(__name__)
 ESCALATE_AFTER_DAYS = 3  # a follow-up this many days overdue is escalated to the owner's manager
 MORNING_HOUR = 8
 EVENING_HOUR = 18
+# Alerts that are also emailed: key prefix -> how that email reads.
+EMAILS = {
+    "giftreq:": {"eyebrow": "Gift request", "button": "Review request", "reason": "You get this because you are the KAM for this client.",
+                 "note": "Open the request to start the review and reply to the client."},
+    "signup:": {"eyebrow": "Account approval", "button": "Review sign-up", "reason": "You get this because you are a TOFAA CRM admin.",
+                "note": "The person cannot sign in until an admin activates the account."},
+    "escalate:": {"eyebrow": "Overdue follow-up", "button": "Open follow-ups", "reason": "You get this because you manage this team member.",
+                  "note": "Ask your team member to complete or reschedule the follow-up."},
+    "occasions:": {"eyebrow": "Upcoming occasions", "button": "View people", "reason": "You get this because you are the KAM for these clients.",
+                   "note": "Contact your clients now so gifts can be planned and delivered in time."},
+}
 GENERATE_EVERY = 45  # seconds: the app polls once a minute, there is no need to recompute more often
 
 
@@ -23,11 +36,32 @@ def _row(user_id: str, key: str, title: str, body: str | None, link: str | None)
     return {"user_id": user_id, "dedupe_key": key, "title": title, "body": body, "link": link}
 
 
-def notify(user_id: str, key: str, title: str, body: str | None = None, link: str | None = None) -> None:
-    """Used by other modules (e.g. a WhatsApp reply tells the lead owner)."""
-    get_service_client().table("notifications").upsert(
-        _row(user_id, key, title, body, link), on_conflict="user_id,dedupe_key", ignore_duplicates=True
-    ).execute()
+def notify(user_id: str, key: str, title: str, body: str | None = None, link: str | None = None, mail: dict | None = None) -> None:
+    """Used by other modules (e.g. a WhatsApp reply tells the lead owner). `mail` adds detail to the email, if any."""
+    save([{**_row(user_id, key, title, body, link), **({"mail": mail} if mail else {})}])
+
+
+def save(rows: list[dict]) -> None:
+    """Store alerts. The database returns only the new ones, so each alert is emailed once."""
+    db = get_service_client()
+    extra = {(r["user_id"], r["dedupe_key"]): r["mail"] for r in rows if r.get("mail")}  # for the email only, not stored
+    rows = [{k: v for k, v in r.items() if k != "mail"} for r in rows]
+    new = db.table("notifications").upsert(rows, on_conflict="user_id,dedupe_key", ignore_duplicates=True).execute().data
+    if not email.notifications_on():
+        return
+    try:
+        new = [r for r in new or [] if r["dedupe_key"].startswith(tuple(EMAILS))]
+        if not new:
+            return
+        people = db.table("profiles").select("id,email,full_name").in_("id", list({r["user_id"] for r in new})).eq("is_active", True).execute().data
+        who = {p["id"]: p for p in people}
+        for r in new:
+            person = who.get(r["user_id"], {})
+            kind = next(v for prefix, v in EMAILS.items() if r["dedupe_key"].startswith(prefix))
+            content = {**kind, "heading": r["title"], "intro": [r["body"] or r["title"]], **extra.get((r["user_id"], r["dedupe_key"]), {})}
+            email.send_later(person.get("email"), r["title"], name=person.get("full_name"), link=r["link"] or "/", **content)
+    except Exception:  # noqa: BLE001 - the alert is saved; email must not fail the action
+        log.warning("could not email alerts", exc_info=True)
 
 
 def generate(user: Profile) -> None:
@@ -55,7 +89,7 @@ def generate(user: Profile) -> None:
         rows.append(_row(user.id, f"eod:{today}", "End-of-day check", f"{len(due)} follow-ups still open. Reschedule or close them.", "/dashboard?eod=1"))
     rows += _escalations(user)
     if rows:  # one batched write instead of one per reminder
-        db.table("notifications").upsert(rows, on_conflict="user_id,dedupe_key", ignore_duplicates=True).execute()
+        save(rows)
 
 
 def _escalations(manager: Profile) -> list[dict]:
@@ -78,10 +112,15 @@ def _escalations(manager: Profile) -> list[dict]:
             continue
         company = ((lead.get("company") or t.get("company")) or {}).get("name") or "a client"
         days = (today_ist() - date.fromisoformat(t["due_date"])).days
-        out.append(_row(
+        member = names.get(t["owner_id"], "A team member")
+        out.append({**_row(
             manager.id, f"escalate:{t['id']}:{t['due_date']}", "Follow-up overdue 3+ days",
-            f"{names.get(t['owner_id'], 'A team member')}'s follow-up with {company} is {days} days overdue.", "/follow-ups",
-        ))
+            f"{member}'s follow-up with {company} is {days} days overdue.", "/follow-ups",
+        ), "mail": {
+            "intro": ["A follow-up in your team has passed its due date and is still open."],
+            "details": [("Team member", member), ("Client", company),
+                        ("Was due on", f"{date.fromisoformat(t['due_date']):%d %b %Y}"), ("Overdue by", f"{days} days")],
+        }})
     return out
 
 

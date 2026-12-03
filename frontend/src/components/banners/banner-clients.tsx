@@ -4,6 +4,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { cn } from "@/lib/utils";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 type Client = { id: string; name: string };
 type Props = {
@@ -36,7 +37,7 @@ export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onC
           <SearchInput className="sm:w-full" value={search} onChange={setSearch} placeholder="Search clients" />
           {accounts.error && !accounts.data ? <p role="alert" className="text-sm text-red-600">{accounts.error}</p>
             : !accounts.data ? <div className="space-y-2"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-1/2" /></div>
-              : !shown.length ? <p className="py-2 text-sm text-slate-500">{all.length ? "No client matches." : "No client of yours is set up in Gifting OS yet."}</p>
+              : !shown.length ? <><p className="py-2 text-sm text-slate-500">{all.length ? "No client matches." : "No client of yours is set up in Gifting OS yet."}</p><DidYouMean term={search} onPick={setSearch} names={all.map((c) => c.name)} /></>
                 : (
                   <ul className="max-h-44 overflow-y-auto">
                     {shown.map((c) => (

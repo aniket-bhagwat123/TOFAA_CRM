@@ -1,4 +1,6 @@
 """Gift requests from Gifting OS: only the signed-in person's own linked accounts are ever asked for."""
+from datetime import date
+
 import pytest
 
 from src.core.errors import ForbiddenError, NotFoundError
@@ -93,3 +95,20 @@ def test_a_kam_creates_gift_requests_for_their_own_clients_only(monkeypatch, rol
     with pytest.raises(NotFoundError):
         service.create_request(user, "c-9", {})
     assert len(sent) == 1
+
+
+def test_a_chosen_group_is_passed_on_and_groups_get_their_account(monkeypatch):
+    sent = []
+
+    def fake_call(path, body):
+        sent.append(body)
+        return {"items": [], "total": 0, "page": 1, "limit": 25, "counts": [], "groups": [{"id": "g-1", "tenantId": "t-1"}]}
+
+    monkeypatch.setattr(service, "accounts", lambda user: LINKED)
+    monkeypatch.setattr(service, "_call", fake_call)
+    out = service.search(None, company_id=None, status=None, search=None, page=1, limit=25, group_id="g-1")
+    service.search(None, company_id=None, status=None, search=None, page=1, limit=25)
+    assert sent[0]["groupId"] == "g-1" and "groupId" not in sent[1]
+    service.search(None, company_id=None, status=None, search=None, page=1, limit=25, recipient_id="r-1", date_from=date(2026, 12, 1))
+    assert sent[2]["recipientId"] == "r-1" and sent[2]["dateFrom"] == "2026-12-01" and "dateTo" not in sent[2]
+    assert out["groups"][0]["accountName"] == "Wendy"

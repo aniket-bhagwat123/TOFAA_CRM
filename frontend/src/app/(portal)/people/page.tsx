@@ -28,6 +28,7 @@ import { pickedClient } from "@/lib/selected-client";
 import { canDeletePeople } from "@/lib/roles";
 import type { ClientSummary } from "@/types/crm";
 import type { PeopleGroup, PeopleList, PeopleSummary, Person } from "@/types/people";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type SortKey = "name" | "city" | "nextOccasion" | "updated";
 const PAGE_SIZE_KEY = "people.pageSize";
@@ -175,7 +176,7 @@ export default function PeoplePage() {
 
       {tab === "groups" ? (
         <GroupsPanel companyId={companyId || undefined} accounts={accounts} showAccount={!companyId && accounts.length > 1}
-          search={groupSearch} creating={newGroup} onCreateClose={() => setNewGroup(false)} onChanged={() => void groups.reload()} />
+          search={groupSearch} onSearch={setGroupSearch} creating={newGroup} onCreateClose={() => setNewGroup(false)} onChanged={() => void groups.reload()} />
       ) : (
         <>
           {/* Row 2: more filters, search and Clear all, in one card (the count is in the footer under the table) */}
@@ -228,7 +229,7 @@ export default function PeoplePage() {
           {list.error && !list.data && <StateView kind="error" message={list.error} onRetry={reload} />}
           {list.data && items.length === 0 && (
             active || q
-              ? <StateView kind="empty" title="No one matches" message="Try other filters or clear them." action={<Button variant="secondary" onClick={() => { clear(); setSearch(""); }}>Clear filters</Button>} />
+              ? <><StateView kind="empty" title="No one matches" message="Try other filters or clear them." action={<Button variant="secondary" onClick={() => { clear(); setSearch(""); }}>Clear filters</Button>} /><DidYouMean term={search} onPick={(name) => { setSearch(name); setPage(1); }} watch={JSON.stringify({ ...filters, search: undefined })} load={() => listNames("/people", { ...filters, search: undefined }, (x: { name: string }) => x.name)} /></>
               : <StateView kind="empty" title="No people yet" message="Add the people at your clients who receive gifts, or import them from a spreadsheet."
                   action={<div className="flex gap-2"><Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" />Add person</Button><Button variant="secondary" onClick={() => setImporting(true)}><FileUp className="h-4 w-4" />Import</Button></div>} />
           )}

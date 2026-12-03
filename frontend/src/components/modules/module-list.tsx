@@ -20,6 +20,7 @@ import { PageHeader } from "../ui/page-header";
 import { SearchInput } from "../ui/search-input";
 import { TableSkeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "../ui/status-badge";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 function RecordForm({ fields, initial, onSubmit, saving }: {
   fields: ModuleField[]; initial?: ApiRecord; saving: boolean; onSubmit: (v: Record<string, unknown>) => void;
@@ -119,7 +120,9 @@ export function ModuleList({ config }: { config: ModuleConfig }) {
         ) : error ? (
           <div className="py-8 text-center text-sm text-red-600">{error} <button className="underline" onClick={load}>Retry</button></div>
         ) : !data?.items.length ? (
-          <EmptyState title={`No ${config.title.toLowerCase()} yet`} hint={config.emptyHint} />
+          <><EmptyState title={`No ${config.title.toLowerCase()} yet`} hint={config.emptyHint} />
+          <DidYouMean term={search} onPick={setSearch} watch={endpoint}
+            load={() => listNames(endpoint, {}, (row: Record<string, unknown>) => config.columns.filter((c) => c !== "status").map((c) => (typeof row[c] === "string" ? (row[c] as string) : null)))} /></>
         ) : (
           <>
             <div className="overflow-x-auto">

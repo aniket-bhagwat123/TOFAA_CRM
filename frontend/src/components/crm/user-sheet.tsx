@@ -13,6 +13,7 @@ import { openWhatsApp } from "@/lib/format";
 import { EMAIL_MSG, isEmail, isPhone10, PHONE_MSG } from "@/lib/validation";
 import { apiClient, errorMessage } from "@/services/api-client";
 import { ROLE_LABEL, type Role } from "@/types/api";
+import { PhoneField } from "@/components/ui/phone-input";
 
 export type UserRow = { id: string; avatarUrl?: string | null; email?: string | null; phone?: string | null; fullName?: string | null; role: Role; managerId?: string | null; isActive: boolean };
 
@@ -181,7 +182,7 @@ export function UserSheet({ open, user, startWithPassword, roles, managers, onCl
           <InputField label="Full name" required autoFocus={!editing} placeholder="Enter full name" value={v.fullName} onChange={set("fullName")} error={errors.fullName} />
           <div className="grid gap-4 sm:grid-cols-2">
             <InputField label="Email" required type="email" placeholder="Enter email" value={v.email} onChange={set("email")} error={errors.email} />
-            <InputField label="Mobile" type="tel" inputMode="tel" placeholder="Enter mobile number" value={v.phone} onChange={set("phone")} error={errors.phone} />
+            <PhoneField label="Mobile" indiaOnly value={v.phone} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />
           </div>
           {roles.length > 1 && (
             <SelectField label="Role" required placeholder="Select role" value={role} options={roles.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} onChange={(e) => { setRole(e.target.value as Role | ""); setErrors((x) => ({ ...x, role: "" })); }} error={errors.role} />

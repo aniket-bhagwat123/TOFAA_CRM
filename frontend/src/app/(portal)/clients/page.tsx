@@ -21,6 +21,7 @@ import { openWhatsApp, telHref } from "@/lib/format";
 import { canManageClients, isManager } from "@/lib/roles";
 import { useAppSelector } from "@/store/hooks";
 import type { AssignableUser, ClientSummary } from "@/types/crm";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 const VIEW_KEY = "clients.view"; // Board (cards) or Table, remembered in this browser
 
@@ -49,6 +50,7 @@ export default function ClientsPage() {
   const people = useApi<AssignableUser[]>(manager ? "/users/assignable" : null);
   const filtering = !!(q || tier || status || owner || occasions);
   const activeFilters = [q, tier, status, owner, occasions].filter(Boolean).length;
+  const suggestFrom = { tier, status, ownerId: owner, occasionSoon: occasions === "soon" || undefined, noOccasions: occasions === "none" || undefined };
   const clearAll = () => { setSearch(""); setTier(""); setStatus(""); setOwner(""); setOccasions(""); };
   const shown = list.data?.length;
   // Newest first unless another order is chosen. "Occasion coming soon" keeps the server's soonest-first order by default.
@@ -103,6 +105,9 @@ export default function ClientsPage() {
             message={filtering ? "Try a different search or clear the filters." : "A lead becomes a client as soon as its payment is confirmed. You can also add customers you already work with."}
             action={filtering ? undefined : <Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add client</Button>}
           />
+        )}
+        {list.data && list.data.length === 0 && (
+          <DidYouMean term={search} onPick={setSearch} watch={JSON.stringify(suggestFrom)} load={() => listNames("/clients", suggestFrom, (c: ClientSummary) => c.name)} />
         )}
         {list.data && list.data.length > 0 && layout === "table" && (
           <ClientTable clients={clients!} showOwner={manager} onAssign={manager ? setAssigning : undefined} onCall={call} onWhatsApp={(c) => openWhatsApp(c.primaryContact?.phone)} />

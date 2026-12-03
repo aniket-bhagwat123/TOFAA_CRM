@@ -8,6 +8,8 @@ import { SelectField } from "@/components/ui/select-field";
 import type { AgreementDeliveryDetails } from "@/types/crm";
 import { todayIso } from "@/lib/format";
 import type { HandoverLocation } from "@/types/orders";
+import { PhoneField } from "@/components/ui/phone-input";
+import { PinAssist } from "@/components/ui/pin-assist";
 
 type Place = HandoverLocation & { key: number };
 export type DeliveryDraft = {
@@ -84,9 +86,9 @@ export function AgreementDelivery({ value, errors, severalPackages, onChange }: 
           <div className="grid items-start gap-3 sm:grid-cols-3">
             <InputField label="City" maxLength={200} value={p.city ?? ""} onChange={(e) => place(p.key, { city: e.target.value })} />
             <InputField label="State" maxLength={200} value={p.state ?? ""} onChange={(e) => place(p.key, { state: e.target.value })} />
-            <InputField label="Pincode" inputMode="numeric" maxLength={6} value={p.pincode ?? ""} error={errors[`pin-${p.key}`]} onChange={(e) => place(p.key, { pincode: digits(e.target.value) })} />
+            <PinAssist pin={p.pincode ?? ""} city={p.city ?? ""} onFill={(found) => place(p.key, { pincode: found.pin, state: found.state, ...(found.city && { city: found.city }) })}><InputField label="Pincode" inputMode="numeric" maxLength={6} value={p.pincode ?? ""} error={errors[`pin-${p.key}`]} onChange={(e) => place(p.key, { pincode: digits(e.target.value) })} /></PinAssist>
             <InputField label="Contact name" maxLength={200} value={p.contactName ?? ""} onChange={(e) => place(p.key, { contactName: e.target.value })} />
-            <InputField label="Contact phone" maxLength={25} value={p.contactPhone ?? ""} onChange={(e) => place(p.key, { contactPhone: e.target.value })} />
+            <PhoneField label="Contact phone" bare value={p.contactPhone ?? ""} onChange={(contactPhone) => place(p.key, { contactPhone })} />
             <InputField label="Kits (optional)" inputMode="numeric" value={p.quantity ?? ""} onChange={(e) => place(p.key, { quantity: Number(digits(e.target.value)) || null })} />
           </div>
         </div>

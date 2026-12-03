@@ -1,13 +1,13 @@
 """Sampling: sample images and files for each item of the quotation, sent to the client as secure links.
 Sending the samples is the action that moves the lead to the Sampling stage."""
 import logging
-from html import escape
 
 from src.core.audit import write_audit
 from src.core.config import settings
 from src.core.dates import next_business_day, now_ist, today_ist
 from src.core.documents import checked_document
 from src.core.email import send_email
+from src.core.email_layout import render
 from src.core.errors import AppError
 from src.core.parallel import par
 from src.core import share_links
@@ -155,15 +155,17 @@ def message_text(contact_name: str, company: str, links, note: str | None) -> st
     return "\n".join(lines)
 
 
-def message_html(contact_name: str, company: str, links, note: str | None) -> str:
-    parts = [f"<p>Dear {escape(contact_name)},</p><p>Please find the samples for {escape(company)} below.</p>"]
-    if note:
-        parts.append(f"<p>{escape(note.strip())}</p>")
-    for title, files in links:
-        items = "".join(f'<li><a href="{escape(url)}">{escape(name)}</a></li>' for name, url in files)
-        parts.append(f"<p><b>{escape(title)}</b></p><ul>{items}</ul>")
-    parts.append(f"<p>The links work for {LINK_DAYS} days. Reply to this email with any questions.</p>")
-    return "".join(parts)
+def message_html(contact_name: str, company: str, links, note: str | None, sender: Profile | None = None) -> str:
+    return render(
+        eyebrow="Samples", heading="Your samples are ready", name=contact_name,
+        intro=[f"Please find the samples for {company} below. Select a file name to open it."]
+        + ([note.strip()] if note and note.strip() else []),
+        details=[("Company", company), ("Links work for", f"{LINK_DAYS} days"),
+                 ("Your contact", sender and sender.full_name), ("Email", sender and sender.email), ("Phone", sender and sender.phone)],
+        sections=[(title, [(name, url) for name, url in files]) for title, files in links],
+        note="Have a question or want a change? Contact us using the details above.",
+        reason=f"Sent by {settings.COMPANY_NAME}.", footer=f"{settings.COMPANY_PHONE} · {settings.COMPANY_EMAIL} · {settings.COMPANY_WEBSITE}",
+    )
 
 
 def send(user: Profile, lead_id: str, body: schemas.SamplesSend) -> dict:
@@ -192,7 +194,7 @@ def send(user: Profile, lead_id: str, body: schemas.SamplesSend) -> dict:
 
     result: dict = {"channel": body.channel, "mode": body.channel}
     if body.channel == "email":
-        send_email(contact["email"], f"Samples for {company} from {settings.COMPANY_NAME}", message_html(contact["name"], company, links, body.message))
+        send_email(contact["email"], f"Samples for {company} from {settings.COMPANY_NAME}", message_html(contact["name"], company, links, body.message, user))
     else:
         text = message_text(contact["name"], company, links, body.message)
         try:

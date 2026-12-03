@@ -13,6 +13,7 @@ import { EMAIL_MSG, isEmail, isPhone10, normalizePhone10, PHONE_MSG } from "@/li
 import { BAND_LABEL } from "@/lib/format";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { Lead, LeadMeta } from "@/types/crm";
+import { PhoneField } from "@/components/ui/phone-input";
 
 type Props = { lead: Lead; meta?: LeadMeta; open: boolean; onClose: () => void; onSaved: () => void };
 
@@ -82,7 +83,7 @@ export function EditLeadSheet({ lead, meta, open, onClose, onSaved }: Props) {
         <InputField label="Company" required placeholder="Enter company name" value={v.companyName ?? ""} onChange={set("companyName")} error={errors.companyName} />
         <InputField label="Contact name" required value={v.contactName ?? ""} onChange={set("contactName")} error={errors.contactName} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <InputField label="Phone" required type="tel" value={v.phone ?? ""} onChange={set("phone")} error={errors.phone} />
+          <PhoneField label="Phone" required indiaOnly value={v.phone ?? ""} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />
           <InputField label="Email" required type="email" value={v.email ?? ""} onChange={set("email")} error={errors.email} />
           <InputField label="Designation" value={v.designation ?? ""} onChange={set("designation")} />
           <InputField label="City" value={v.city ?? ""} onChange={set("city")} />

@@ -17,6 +17,7 @@ from src.core.storage import DOCUMENTS, signed_urls, upload_document
 from src.core.supabase import get_service_client
 from src.core.timeline import add_activity
 from src.core.email import send_email
+from src.core.email_layout import render
 from src.modules.auth.schemas import Profile, Role
 from src.modules.leads import service as leads
 from src.modules.leads.stages import CLOSED
@@ -392,8 +393,14 @@ def send(user: Profile, quotation_id: str, body: schemas.SendQuotation) -> dict:
     if body.channel == "email":
         send_email(
             contact["email"], f"Quotation {number} from {escape(settings.COMPANY_NAME)}",
-            f"<p>Dear {escape(contact['name'])},</p><p>Please find our quotation <b>{number}</b> for {escape(company)} attached. Total: <b>{total}</b>.</p>"
-            "<p>Reply to this email with any questions.</p>",
+            render(
+                eyebrow="Quotation", heading=f"Quotation {number}", name=contact["name"],
+                intro=["Thank you for your interest. Our quotation is attached to this email as a PDF."],
+                details=[("Quotation number", number), ("Company", company), ("Total", total),
+                         ("Your contact", user.full_name), ("Email", user.email), ("Phone", user.phone)],
+                button=("View quotation", link), note=f"The online link works for {LINK_DAYS} days. Have a question or want a change? Contact us using the details above.",
+                reason=f"Sent by {settings.COMPANY_NAME}.", footer=f"{settings.COMPANY_PHONE} · {settings.COMPANY_EMAIL} · {settings.COMPANY_WEBSITE}",
+            ),
             [(f"{number}.pdf", data)],
         )
     else:

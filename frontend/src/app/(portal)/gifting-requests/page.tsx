@@ -1,5 +1,5 @@
 "use client";
-import { Building2, Eye, Gift, Plus } from "lucide-react";
+import { Building2, CalendarDays, Eye, Gift, ListFilter, Plus, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { budgetLabel, codeOf, day, roleShort, STATUS_META, STATUS_ORDER, StatusC
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { FilterMenu } from "@/components/ui/filter-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { PAGE_SIZE, Pagination } from "@/components/ui/pagination";
@@ -23,6 +24,27 @@ import { pickedClient } from "@/lib/selected-client";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import type { GiftRequestList } from "@/types/gifting";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
+
+const DATE_OPTIONS = [
+  { value: "", label: "Any date" }, { value: "TODAY", label: "Today" }, { value: "LAST_7", label: "Last 7 days" },
+  { value: "LAST_30", label: "Last 30 days" }, { value: "THIS_MONTH", label: "This month" }, { value: "CUSTOM", label: "Custom range" },
+];
+
+/** The chosen period as the first and last creation day, as in Gifting OS. */
+function dateRange(key: string, from: string, to: string): { dateFrom?: string; dateTo?: string } {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = new Date();
+  const ago = (days: number) => { const d = new Date(today); d.setDate(d.getDate() - days); return iso(d); };
+  switch (key) {
+    case "TODAY": return { dateFrom: iso(today), dateTo: iso(today) };
+    case "LAST_7": return { dateFrom: ago(6), dateTo: iso(today) };
+    case "LAST_30": return { dateFrom: ago(29), dateTo: iso(today) };
+    case "THIS_MONTH": return { dateFrom: iso(new Date(today.getFullYear(), today.getMonth(), 1)), dateTo: iso(today) };
+    case "CUSTOM": return { dateFrom: from || undefined, dateTo: to || undefined };
+    default: return {};
+  }
+}
 
 /** Gift requests of the clients you look after, laid out like Gifting OS's list. */
 export default function GiftingRequestsPage() {
@@ -45,13 +67,20 @@ function GiftRequests() {
   const q = useDebounce(search, 300);
   const [companyId, setCompanyId] = useState("");
   const [status, setStatus] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [recipientId, setRecipientId] = useState("");
+  const [dateKey, setDateKey] = useState("");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const { dateFrom, dateTo } = dateRange(dateKey, customFrom, customTo);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [creating, setCreating] = useState(false);
-  const list = useApi<GiftRequestList>(allowed ? "/gifting-requests" : null, { companyId: companyId || undefined, status: status || undefined, search: q || undefined, page, limit: pageSize });
+  const list = useApi<GiftRequestList>(allowed ? "/gifting-requests" : null, { companyId: companyId || undefined, status: status || undefined, search: q || undefined, groupId: groupId || undefined, recipientId: recipientId || undefined, dateFrom, dateTo, page, limit: pageSize });
 
   useEffect(() => { if (role && !allowed) router.replace("/dashboard"); }, [role, allowed, router]);
-  useEffect(() => { setPage(1); }, [q, companyId, status]);
+  useEffect(() => { setPage(1); }, [q, companyId, status, groupId, recipientId, dateFrom, dateTo]);
+  useEffect(() => { setGroupId(""); setRecipientId(""); }, [companyId]); // groups and people belong to one client
   // A bell alert or Home links here with ?open=<id>.
   const ask = useClientFirst({ active: creating && canCreate, fixed: companyId || pickedClient()?.id, onCancel: () => setCreating(false) });
   const opened = useSearchParams().get("open");
@@ -61,11 +90,12 @@ function GiftRequests() {
   const data = list.data;
   const countOf = (s: string) => data?.counts.find((c) => c.status === s)?.count ?? 0;
   const allCount = data?.counts.reduce((n, c) => n + c.count, 0) ?? 0;
-  const filtered = !!(status || companyId || q);
+  const filtered = !!(status || companyId || groupId || recipientId || dateKey || q);
   const picked = pickedClient();
   // The client chosen in the header is not in Gifting OS: no request can be made for it until it is set up.
   const unlinked = !!picked && !!data && !data.accounts.some((a) => a.id === picked.id);
-  const reset = () => { setStatus(""); setCompanyId(""); setSearch(""); };
+  const reset = () => { setStatus(""); setCompanyId(""); setGroupId(""); setRecipientId(""); setDateKey(""); setCustomFrom(""); setCustomTo(""); setSearch(""); };
+  const several = (data?.accounts.length ?? 0) > 1;
 
   return (
     <div className="space-y-4">
@@ -90,6 +120,26 @@ function GiftRequests() {
             <FilterMenu icon={<Building2 className="h-4 w-4" />} label="Any client" searchable width={300} value={companyId} onChange={setCompanyId}
               options={[{ value: "", label: "Any client" }, ...(data?.accounts ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
           )}
+          {data?.recipients && (
+            <>
+              <FilterMenu icon={<CalendarDays className="h-4 w-4" />} label="Any date" value={dateKey} onChange={setDateKey} options={DATE_OPTIONS} />
+              {dateKey === "CUSTOM" && (
+                <div className="flex items-center gap-2 text-sm text-slate-500">
+                  <DatePicker size="sm" ariaLabel="From date" placeholder="From" value={customFrom} max={customTo || undefined} onChange={setCustomFrom} />
+                  <span>to</span>
+                  <DatePicker size="sm" ariaLabel="To date" placeholder="To" value={customTo} min={customFrom || undefined} onChange={setCustomTo} />
+                </div>
+              )}
+              <FilterMenu icon={<Users className="h-4 w-4" />} label="Any recipient" searchable width={300} value={recipientId} onChange={setRecipientId}
+                options={[{ value: "", label: "Any recipient" }, ...data.recipients.map((r) => ({ value: r.id, label: r.name, hint: several ? r.accountName ?? undefined : undefined }))]} />
+            </>
+          )}
+          {(data?.groups?.length ?? 0) > 0 && (
+            <FilterMenu icon={<UsersRound className="h-4 w-4" />} label="Any group" searchable width={300} className="sm:w-36" value={groupId} onChange={setGroupId}
+              options={[{ value: "", label: "Any group" }, ...(data?.groups ?? []).map((g) => ({ value: g.id, label: g.name, hint: [(data?.accounts.length ?? 0) > 1 ? g.accountName : null, `${g.people} people`].filter(Boolean).join(" · ") }))]} />
+          )}
+          <FilterMenu icon={<ListFilter className="h-4 w-4" />} label="Any status" value={status} onChange={setStatus}
+            options={[{ value: "", label: "Any status" }, ...STATUS_ORDER.map((s) => ({ value: s, label: STATUS_META[s].label }))]} />
           <Button variant="ghost" onClick={reset} disabled={!filtered && !search}>Reset</Button>
         </div>
 
@@ -97,7 +147,7 @@ function GiftRequests() {
           : !data || list.loading ? <TableSkeleton columns={7} rows={8} bare /> // also while a new tab, search or page loads
             : unlinked ? <ClientSetup key={picked!.id} companyId={picked!.id} name={picked!.name} onDone={() => void list.reload()} />
             : !data.items.length ? (
-              <StateView kind="empty" title={filtered ? "No requests match" : "No gift requests yet"} message={!data.accounts.length ? "None of your client accounts is linked to Gifting OS yet." : filtered ? "Try a different status, client or search." : "Requests your clients submit in Gifting OS appear here."} />
+              <><StateView kind="empty" title={filtered ? "No requests match" : "No gift requests yet"} message={!data.accounts.length ? "None of your client accounts is linked to Gifting OS yet." : filtered ? "Try a different filter or search." : "Requests your clients submit in Gifting OS appear here."} /><DidYouMean term={search} onPick={setSearch} watch={`${companyId}|${status}|${groupId}|${recipientId}|${dateFrom}|${dateTo}`} load={() => listNames("/gifting-requests", { companyId, status, groupId: groupId || undefined, recipientId: recipientId || undefined, dateFrom, dateTo }, (r: { recipientName?: string | null; title?: string | null }) => [r.recipientName, r.title])} /></>
             ) : (
               <Table className="min-w-[62rem]">
                 <TableHeader className="bg-slate-50/80">

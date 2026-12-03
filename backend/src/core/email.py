@@ -1,10 +1,36 @@
 """Sending email through Resend (already a dependency). Used for quotations."""
 import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 from src.core.config import settings
+from src.core.email_layout import render
 from src.core.errors import AppError
 
 log = logging.getLogger(__name__)
+_outbox = ThreadPoolExecutor(max_workers=1, thread_name_prefix="email")  # one at a time: Resend limits the rate
+
+
+def notifications_on() -> bool:
+    return settings.EMAIL_NOTIFICATIONS_ENABLED and email_enabled()
+
+
+def send_later(to: str | None, subject: str, *, link: str = "/", button: str = "Open TOFAA CRM", **content) -> None:
+    """An automatic email, sent in the background. A failure is logged and never fails the action behind it.
+    `content` is what email_layout.render takes (eyebrow, heading, reason, name, intro, details, sections, note)."""
+    if not to or not notifications_on():
+        return
+    html = render(button=(button, settings.FRONTEND_URL.rstrip("/") + link), **content)
+    _outbox.submit(_deliver, to, " ".join(subject.split()), html)
+
+
+def _deliver(to: str, subject: str, html: str) -> None:
+    # shortcut: no retry or stored queue, add one if lost emails become a problem
+    try:
+        send_email(to, subject, html)
+    except Exception:  # noqa: BLE001
+        log.warning("notification email failed: %s", subject, exc_info=True)
+    time.sleep(0.6)
 
 
 def email_enabled() -> bool:

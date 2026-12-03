@@ -38,7 +38,6 @@ export const EMPTY: WizardData = {
 };
 
 export const OCCASION_TYPES = ["Birthday", "Anniversary", "Work anniversary", "Custom"] as const;
-export const COUNTRY_CODES = ["+91", "+1", "+44", "+971", "+65", "+61"];
 
 let counter = 0;
 export const newKey = () => `k${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -59,7 +58,6 @@ export const MOBILE_RULES: Record<string, { digits: number; start: RegExp; label
   "+65": { digits: 8, start: /^[3689]/, label: "Singapore" },
   "+61": { digits: 9, start: /^4/, label: "Australia" },
 };
-export const maxMobileDigits = (code: string) => MOBILE_RULES[code]?.digits ?? 14;
 /** A message when the number does not fit its country code, else "". A number with no code is read as +91. */
 export function mobileProblem(value: string): string {
   const text = value.replace(/[\s()-]/g, "");

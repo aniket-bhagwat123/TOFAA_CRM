@@ -20,6 +20,8 @@ export type GiftRequestList = {
   items: GiftRequest[]; total: number; page: number; limit: number;
   counts: { status: GiftStatus; count: number }[];
   accounts: { id: string; name: string }[];
+  groups?: { id: string; name: string; people: number; accountName?: string | null }[];
+  recipients?: { id: string; name: string; accountName?: string | null }[];
 };
 
 export type GiftAction = "start_review" | "request_info" | "publish_proposal" | "reject" | "start_fulfilment" | "send_to_oms" | "dispatch" | "deliver";

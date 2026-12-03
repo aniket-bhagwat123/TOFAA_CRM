@@ -14,6 +14,7 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import type { AssignableUser, CalendarDate, ClientSummary } from "@/types/crm";
 import { isManager } from "@/lib/roles";
 import { useAppSelector } from "@/store/hooks";
+import { PhoneField } from "@/components/ui/phone-input";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -126,7 +127,7 @@ export function ContactSheet({ client, onClose, onDone }: { client: { id: string
         <InputField label="Name" required autoFocus value={v.name} onChange={set("name")} error={errors.name} />
         <InputField label="Designation" value={v.designation} onChange={set("designation")} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <InputField label="Phone" required type="tel" value={v.phone} onChange={set("phone")} error={errors.phone} />
+          <PhoneField label="Phone" required indiaOnly value={v.phone} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />
           <InputField label="Email" required type="email" value={v.email} onChange={set("email")} error={errors.email} />
         </div>
         <Button onClick={save} loading={busy} className="w-full">Add contact</Button>

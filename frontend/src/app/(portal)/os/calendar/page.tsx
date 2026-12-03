@@ -27,6 +27,8 @@ import { useApi } from "@/hooks/use-api";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import type { Occasions, OsCalendar, OsHome, OverviewItem } from "@/types/os-modules";
+import { apiClient } from "@/services/api-client";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 const TABS = [["ALL", "All"], ["NOT_PLANNED", "Not Planned"], ["BUDGET_ALLOCATED", "Budget Allocated"], ["REQUEST_SUBMITTED", "Request Submitted"], ["IN_PROGRESS", "In Progress"], ["DELIVERED", "Delivered"]] as const;
 const SORTS = [["soonest", "Soonest first"], ["priority", "Priority"], ["name", "Recipient name"]] as const;
@@ -149,6 +151,9 @@ function Calendar({ companyId }: { companyId: string }) {
         </div>
       </div>
 
+      {q && dates.data && !dates.data.items.length && (
+        <DidYouMean term={search} onPick={setSearch} watch={companyId} load={() => apiClient.get<OsCalendar>(`/os/${companyId}/calendar`, { params: { tab: "ALL", limit: FETCH } }).then((r) => r.data.items.map((i) => i.name))} />
+      )}
       {view === "calendar" && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 text-sm text-slate-700">
@@ -184,7 +189,7 @@ function Calendar({ companyId }: { companyId: string }) {
               </select>
             </div>
 
-            {!listed.length ? <StateView kind="empty" title={q || tab !== "ALL" ? "Nothing matches" : "No occasions in this range"} message={q || tab !== "ALL" ? "Try another search or status." : "Add an occasion, or choose a longer range."} /> : (
+            {!listed.length ? <><StateView kind="empty" title={q || tab !== "ALL" ? "Nothing matches" : "No occasions in this range"} message={q || tab !== "ALL" ? "Try another search or status." : "Add an occasion, or choose a longer range."} /></> : (
                 <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
                   <Table className="min-w-[58rem]">
                     <TableHeader className="bg-slate-50/80"><TableRow><TableHead className="pl-4">Recipient / Event</TableHead><TableHead>Occasion</TableHead><TableHead>Date &amp; Countdown</TableHead><TableHead>Status</TableHead><TableHead>Budget</TableHead><TableHead className="pr-4">Action</TableHead></TableRow></TableHeader>

@@ -16,6 +16,7 @@ import { formatDate, formatTime, istInputToIso, nextBusinessDayIso, todayIso } f
 import { cn } from "@/lib/utils";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { Lead, LeadDetail } from "@/types/crm";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 const TYPES = [
   { value: "call", label: "Call" },
@@ -98,6 +99,10 @@ export function AddTaskSheet({ open, onClose, onDone }: Props) {
               <SearchInput value={query} onChange={setQuery} placeholder="Search company, contact or phone" className="sm:w-full" />
               {loading && <div className="flex justify-center py-3"><Spinner /></div>}
               {searching && !loading && results.length === 0 && <p className="px-1 text-xs text-slate-500">No open lead matches “{search}”.</p>}
+              {searching && !loading && results.length === 0 && (
+                <DidYouMean term={search} onPick={setQuery} load={() => Promise.all([{}, { pipeline: "client" }].map((params) =>
+                  listNames("/leads", params, (l: Lead) => (CLOSED.has(l.stage) ? [] : [l.company.name, l.contact.name])))).then((lists) => lists.flat())} />
+              )}
               {results.length > 0 && (
                 <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
                   {results.map((l) => (

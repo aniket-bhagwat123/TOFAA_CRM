@@ -31,6 +31,7 @@ import { isManager } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import type { AssignableUser, FollowUpItem, FollowUpsView, NoNextActionRow } from "@/types/crm";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 const COLUMNS: { key: ColumnKey; label: string; hint: string; tone: string; dot: string }[] = [
   { key: "overdue", label: "Overdue / missed", hint: "Past the date", tone: "bg-red-50/70", dot: "bg-red-500" },
@@ -247,7 +248,7 @@ export default function FollowUpsPage() {
           onCall={(l) => actions.call(leadTarget(l))}
           onSchedule={(l) => actions.schedule(leadTarget(l))} />
       ) : total === 0 ? (
-        <StateView kind="empty" title={filtered ? "No follow-ups match" : "All caught up"} message={filtered ? "Try another search or clear the filters." : "No open follow-ups. New ones appear here as you schedule them."} />
+        <><StateView kind="empty" title={filtered ? "No follow-ups match" : "All caught up"} message={filtered ? "Try another search or clear the filters." : "No open follow-ups. New ones appear here as you schedule them."} /><DidYouMean term={filters.q} onPick={(name) => set({ q: name })} names={[...COLUMNS.flatMap((c) => api.data?.[c.key] ?? []), ...(api.data?.noNextAction ?? [])].flatMap((f) => [f.companyName, f.contactName, f.projectTitle])} /></>
       ) : view === "list" ? (
         <>
           <div className="hidden min-h-0 min-w-0 flex-1 md:flex"><ListView data={data} showOwner={showOwner} handlers={handlers} /></div>

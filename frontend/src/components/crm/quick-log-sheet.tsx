@@ -16,6 +16,7 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import { DateChips } from "./date-chips";
 import type { LeadTarget } from "./types";
 import { VoiceTextarea } from "./voice-textarea";
+import { PhoneField } from "@/components/ui/phone-input";
 
 export const CALL_OUTCOMES = [
   "not_reachable", "call_back_later", "future_requirement", "interested", "not_interested", "wrong_contact",
@@ -213,12 +214,11 @@ export function QuickLogSheet({ target, lostReasons = [], rules, onClose, onDone
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <InputField
+              <PhoneField
                 label="New contact number"
-                placeholder="Enter contact number"
-                type="tel"
+                indiaOnly
                 value={newPhone}
-                onChange={(e) => { setNewPhone(e.target.value); setErrors((x) => ({ ...x, newPhone: "" })); }}
+                onChange={(value) => { setNewPhone(value); setErrors((x) => ({ ...x, newPhone: "" })); }}
                 error={errors.newPhone}
               />
               <InputField

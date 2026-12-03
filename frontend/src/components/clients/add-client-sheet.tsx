@@ -14,6 +14,7 @@ import { isManager } from "@/lib/roles";
 import { apiClient, errorMessage } from "@/services/api-client";
 import { useAppSelector } from "@/store/hooks";
 import type { AssignableUser } from "@/types/crm";
+import { PhoneField } from "@/components/ui/phone-input";
 
 type Props = { open: boolean; onClose: () => void; onDone: (id: string) => void };
 const EMPTY = { companyName: "", contactName: "", phone: "", email: "", designation: "", city: "" };
@@ -91,7 +92,7 @@ export function AddClientSheet({ open, onClose, onDone }: Props) {
         <InputField label="Company" required autoFocus placeholder="Enter company name" value={v.companyName} onChange={set("companyName")} error={errors.companyName} />
         <InputField label="Contact name" required value={v.contactName} onChange={set("contactName")} error={errors.contactName} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <InputField label="Phone" required type="tel" value={v.phone} onChange={set("phone")} error={errors.phone} />
+          <PhoneField label="Phone" required indiaOnly value={v.phone} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />
           <InputField label="Email" required type="email" value={v.email} onChange={set("email")} error={errors.email} />
           <InputField label="Designation" value={v.designation} onChange={set("designation")} />
           <InputField label="City" value={v.city} onChange={set("city")} />

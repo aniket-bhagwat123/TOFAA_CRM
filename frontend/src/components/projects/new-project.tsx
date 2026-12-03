@@ -11,6 +11,7 @@ import { useApi } from "@/hooks/use-api";
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 import type { ClientDetail, ClientSummary } from "@/types/crm";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Props = { open: boolean; onClose: () => void; onCreated: (projectId: string) => void };
 
@@ -60,6 +61,7 @@ export function NewProjectFlow({ open, onClose, onCreated }: Props) {
             ) : list.length === 0 ? (
               <div className="space-y-2 py-8 text-center">
                 <p className="text-sm text-slate-500">{q ? "No client matches that name." : "No clients yet."}</p>
+                {q && <DidYouMean term={search} onPick={setSearch} load={() => listNames("/clients", {}, (c: ClientSummary) => c.name)} />}
                 <Link href="/clients" onClick={onClose} className="text-sm font-medium text-brand hover:underline">Add a client in Clients</Link>
               </div>
             ) : (

@@ -83,12 +83,19 @@ def signup(body: SignupRequest) -> SignupResponse:
     return SignupResponse(status="active", message="Account created.", profile=session.profile, tokens=session.tokens)
 
 
+def role_label(role: str) -> str:
+    return "KAM" if role == Role.KAM.value else role.replace("_", " ").capitalize()
+
+
 def _tell_admins(user_id: str, name: str, email: str, role: Role) -> None:
     from src.modules.notifications.service import notify  # local: keeps auth light to import
 
     try:
         admins = get_service_client().table("profiles").select("id").eq("role", Role.ADMIN.value).eq("is_active", True).execute().data
+        label = role_label(role.value)
+        mail = {"intro": ["Someone has signed up for TOFAA CRM and is waiting for your approval."],
+                "details": [("Name", name), ("Email", email), ("Role asked for", label)]}
         for a in admins:
-            notify(a["id"], f"signup:{user_id}", "New sign-up waiting for approval", f"{name} ({email}) as {role.value.replace('_', ' ')}. Check the role, then activate them in Users.", "/users")
+            notify(a["id"], f"signup:{user_id}", "New sign-up waiting for approval", f"{name} ({email}) as {label}. Check the role, then activate them in Users.", "/users", mail)
     except Exception:  # noqa: BLE001 - the account exists; a missed notification is not worth failing the sign-up
         log.exception("could not notify admins about sign-up %s", user_id)

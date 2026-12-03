@@ -5,13 +5,14 @@ account, a KAM only the accounts they own. Only those Gifting OS client ids are 
 """
 import logging
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
 
 from src.core.config import settings
 from src.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from src.core.money import format_inr
 from src.core.soft_delete import live
 from src.core.supabase import get_service_client
 from src.modules.auth.schemas import Profile, Role
@@ -73,16 +74,26 @@ def _named(item: dict, linked: dict) -> dict:
     return {**item, "accountId": account.get("id"), "accountName": account.get("name")}
 
 
-def search(user: Profile, *, company_id: str | None, status: str | None, search: str | None, page: int, limit: int) -> dict:
+def search(user: Profile, *, company_id: str | None, status: str | None, search: str | None, page: int, limit: int, group_id: str | None = None,
+           recipient_id: str | None = None, date_from: date | None = None, date_to: date | None = None) -> dict:
     linked = accounts(user)
     choices = [a for a in linked.values()]
     wanted = [t for t, a in linked.items() if not company_id or a["id"] == company_id]
     if company_id and not wanted:
         raise NotFoundError("Client not found.")
     if not wanted:
-        return {"items": [], "total": 0, "page": page, "limit": limit, "counts": [], "accounts": choices}
-    data = _call("/search", {"tenantIds": wanted, "status": status, "search": search, "page": page, "limit": limit})
-    return {**data, "items": [_named(i, linked) for i in data["items"]], "accounts": choices}
+        return {"items": [], "total": 0, "page": page, "limit": limit, "counts": [], "groups": [], "recipients": [], "accounts": choices}
+    body = {"tenantIds": wanted, "status": status, "search": search, "page": page, "limit": limit}
+    # Filters are sent only when chosen, so a Gifting OS without them still answers.
+    chosen = {"groupId": group_id, "recipientId": recipient_id,
+              "dateFrom": date_from and date_from.isoformat(), "dateTo": date_to and date_to.isoformat()}
+    body.update({key: value for key, value in chosen.items() if value})
+    data = _call("/search", body)
+    groups = [_named(g, linked) for g in data.get("groups") or []]
+    out = {**data, "items": [_named(i, linked) for i in data["items"]], "groups": groups, "accounts": choices}
+    if "recipients" in data:  # absent from an older Gifting OS: the screen then hides the filters it cannot answer
+        out["recipients"] = [_named(r, linked) for r in data["recipients"]]
+    return out
 
 
 def _shaped(user: Profile, data: dict, linked: dict) -> dict:
@@ -136,8 +147,15 @@ def raise_alerts(user: Profile) -> int:
         at = datetime.fromisoformat(str(r["updatedAt"]).replace("Z", "+00:00"))
         if at < since:
             continue
+        due, budget = r.get("deliveryDate"), r.get("requestedBudget")
         notify(user.id, f"giftreq:{r['id']}:{r['updatedAt']}", "New gift request",
-               f"{r.get('accountName') or 'A client'}: {r['title']}", f"/gifting-requests?open={r['id']}")
+               f"{r.get('accountName') or 'A client'}: {r['title']}", f"/gifting-requests?open={r['id']}", {
+                   "intro": ["Your client has sent a new gift request that is waiting for review."],
+                   "details": [("Client", r.get("accountName")), ("Request ID", r.get("requestCode")), ("Request", r["title"]),
+                               ("Gift for", r.get("recipientName")), ("Occasion", r.get("occasionName") or r.get("eventName")),
+                               ("Deliver by", f"{date.fromisoformat(due[:10]):%d %b %Y}" if due else None),
+                               ("Budget", format_inr(budget) if budget else None)],
+               })
         raised += 1
     return raised
 

@@ -19,6 +19,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Header, Query
 from pydantic import Field
 
+from src.core.parallel import par
 from src.core.errors import AppError, register_error_handlers
 from src.core.keys import company_key
 from src.core.schema import CamelModel, ok
@@ -166,8 +167,7 @@ def people_sync(
         q = q.gt("changed_at", since)
     rows = q.order("changed_at").order("id").limit(limit).execute().data
     people = [r["id"] for r in rows]
-    addresses, prefs, links = _parts(db, people)
-    photos = signed_urls(CLIENT_IMAGES, [r.get("photo_path") for r in rows])
+    (addresses, prefs, links), photos = par(lambda: _parts(db, people), lambda: signed_urls(CLIENT_IMAGES, [r.get("photo_path") for r in rows]))
     items = [{
         **r, "gifting_tenant_id": tenants[r["company_id"]], "photo_url": photos.get(r.get("photo_path") or ""),
         "addresses": addresses.get(r["id"], []), "preferences": prefs.get(r["id"]), "relationships": links.get(r["id"], []),
@@ -211,10 +211,15 @@ def _parts(db, ids: list[str]) -> tuple[dict, dict, dict]:
     links: dict[str, list] = {}
     for i in range(0, len(ids), 150):
         part = ids[i:i + 150]
-        for a in db.table("recipient_addresses").select("*").in_("recipient_id", part).order("created_at").execute().data:
+        found_addresses, found_prefs, found_links = par(
+            lambda: db.table("recipient_addresses").select("*").in_("recipient_id", part).order("created_at").execute().data,
+            lambda: db.table("recipient_preferences").select("*").in_("recipient_id", part).execute().data,
+            lambda: db.table("recipient_relationships").select("id,recipient_id,related_recipient_id,relationship_type,created_at").in_("recipient_id", part).execute().data,
+        )
+        for a in found_addresses:
             addresses.setdefault(a["recipient_id"], []).append(a)
-        for p in db.table("recipient_preferences").select("*").in_("recipient_id", part).execute().data:
+        for p in found_prefs:
             prefs[p["recipient_id"]] = p
-        for x in db.table("recipient_relationships").select("id,recipient_id,related_recipient_id,relationship_type,created_at").in_("recipient_id", part).execute().data:
+        for x in found_links:
             links.setdefault(x["recipient_id"], []).append(x)
     return addresses, prefs, links

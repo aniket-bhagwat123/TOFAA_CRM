@@ -20,6 +20,7 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import { useAppSelector } from "@/store/hooks";
 import { ROLE_LABEL, type Role } from "@/types/api";
 import { usePaged } from "@/components/ui/use-paged";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 const ROLES: Role[] = ["kam", "sales_manager", "finance", "admin"];
 const ROLE_TONE: Record<Role, string> = {
@@ -107,12 +108,13 @@ export default function UsersPage() {
       ) : users.error && !users.data ? (
         <StateView kind="error" message={users.error} onRetry={() => void users.reload()} />
       ) : rows.length === 0 ? (
-        <StateView
+        <><StateView
           kind="empty"
           title={filtering ? "Nobody matches" : "No users yet"}
           message={filtering ? "Try a different search or clear the filters." : "Add the first person to get started."}
           action={filtering ? undefined : <Button onClick={() => setSheet({ user: null })}><UserPlus className="h-4 w-4" /> Add user</Button>}
         />
+        <DidYouMean term={search} onPick={setSearch} names={all.map((u) => u.fullName)} /></>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">

@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { useAppSelector } from "@/store/hooks";
 import type { Paged } from "@/types/api";
 import type { AssignableUser, Lead, StageKey } from "@/types/crm";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Status = "active" | "won" | "lost";
 type Layout = "board" | "table";
@@ -216,6 +217,11 @@ export default function ProjectsPage() {
           message={filtering ? "Try a different search or clear the filters." : status === "active" ? "Start one for a client: an occasion coming up, a repeat order, or a client who called in." : "They will show up here."}
           action={filtering ? <Button variant="secondary" onClick={clearFilters}>Clear filters</Button> : status === "active" ? <Button onClick={() => setCreating(true)}><FolderPlus className="h-4 w-4" /> New project</Button> : undefined}
         />
+      )}
+
+      {active.data && isEmpty && (
+        <DidYouMean term={search} onPick={(v) => reset(() => setSearch(v))} watch={JSON.stringify({ ...common, search: "" })}
+          load={() => listNames("/leads", { ...common, search: "" }, (l: Lead) => l.company.name)} />
       )}
 
       {showBoard && board.data && !isEmpty && (

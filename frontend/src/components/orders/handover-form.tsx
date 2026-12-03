@@ -14,6 +14,8 @@ import { SelectField } from "@/components/ui/select-field";
 import { todayIso } from "@/lib/format";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { Handover, HandoverFile, HandoverForm as Values, HandoverItem, HandoverLocation } from "@/types/orders";
+import { PhoneField } from "@/components/ui/phone-input";
+import { PinAssist } from "@/components/ui/pin-assist";
 
 const text = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -164,9 +166,9 @@ export function HandoverForm({ handover, busy, onCancel, onSubmit }: Props) {
             <div className="grid gap-3 sm:grid-cols-3">
               <InputField label="City" required error={errors[`city${i}`]} maxLength={200} value={text(p.city)} onChange={(e) => place(i, { city: e.target.value })} />
               <InputField label="State" required error={errors[`state${i}`]} maxLength={200} value={text(p.state)} onChange={(e) => place(i, { state: e.target.value })} />
-              <InputField label="Pincode" required inputMode="numeric" maxLength={6} value={text(p.pincode)} error={errors[`pin${i}`]} onChange={(e) => place(i, { pincode: digits(e.target.value) })} />
+              <PinAssist pin={text(p.pincode)} city={text(p.city)} onFill={(found) => place(i, { pincode: found.pin, state: found.state, ...(found.city && { city: found.city }) })}><InputField label="Pincode" required inputMode="numeric" maxLength={6} value={text(p.pincode)} error={errors[`pin${i}`]} onChange={(e) => place(i, { pincode: digits(e.target.value) })} /></PinAssist>
               <InputField label="Contact name" required error={errors[`contact${i}`]} maxLength={200} value={text(p.contactName)} onChange={(e) => place(i, { contactName: e.target.value })} />
-              <InputField label="Contact phone" required error={errors[`phone${i}`]} maxLength={25} value={text(p.contactPhone)} onChange={(e) => place(i, { contactPhone: e.target.value })} />
+              <PhoneField label="Contact phone" required bare error={errors[`phone${i}`]} value={text(p.contactPhone)} onChange={(contactPhone) => place(i, { contactPhone })} />
               <InputField label="Kits (optional)" inputMode="numeric" value={text(p.quantity)} onChange={(e) => place(i, { quantity: whole(digits(e.target.value)) })} />
             </div>
             {form.deliveryLocations.length > 1 && !shipped.has(p.locationRef ?? "") && <button type="button" className="text-sm font-medium text-red-600 hover:underline" onClick={() => set({ deliveryLocations: form.deliveryLocations.filter((_, n) => n !== i) })}>Remove location</button>}

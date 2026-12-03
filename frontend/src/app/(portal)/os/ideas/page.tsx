@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { apiClient, loadErrorMessage } from "@/services/api-client";
 import { useAppSelector } from "@/store/hooks";
 import type { GiftIdea, Ideas } from "@/types/os-modules";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const groupOf = (i: GiftIdea) => (i.startDate ? `${MONTHS[Number(i.startDate.slice(5, 7)) - 1]} ${i.startDate.slice(0, 4)}` : i.category || "No fixed date");
@@ -87,7 +88,7 @@ export default function GiftIdeasPage() {
 
       {error && !data ? <StateView kind="error" message={error} onRetry={() => void load()} />
         : !data ? <TableSkeleton columns={4} rows={6} />
-          : !sections.total ? <StateView kind="empty" title="No gift ideas found" message={data.ideas.length ? "Try a different search or filter." : "TOFAA will add gift ideas here soon."} />
+          : !sections.total ? <><StateView kind="empty" title="No gift ideas found" message={data.ideas.length ? "Try a different search or filter." : "TOFAA will add gift ideas here soon."} /><DidYouMean term={search} onPick={setSearch} names={data.ideas.flatMap((i) => [i.occasion, i.giftIdea, i.category])} /></>
             : (
               <div className="space-y-8">
                 {sections.groups.map(([heading, list]) => (

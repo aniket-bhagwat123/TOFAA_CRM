@@ -3,12 +3,14 @@ import logging
 from src.core.access import ASSIGN_ROLES
 from src.core.audit import write_audit
 from src.core.cache import invalidate_reference, reference
+from src.core.email import send_later
 from src.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from src.core.images import checked_upload
 from src.core.storage import AVATARS, delete_image, guard_photo_write, signed_url, signed_urls, upload_image
 from src.core.supabase import get_service_client
 from src.modules.auth.schemas import KAM_VALUES, Profile, Role
 from src.modules.auth.service import normalize_identifier
+from src.modules.auth.signup import role_label
 from src.modules.users.schemas import UserCreate, UserOut, UserUpdate
 
 log = logging.getLogger(__name__)
@@ -36,6 +38,14 @@ def create_user(actor: Profile, body: UserCreate) -> UserOut:
     row = create_account(email=body.email, password=body.password, phone=body.phone, full_name=body.full_name,
                          role=body.role, manager_id=manager_id)
     write_audit(actor.id, "create", "profiles", row["id"], {"role": body.role.value})
+    # The password is never emailed: the admin shares it, or the person uses a one-time code.
+    send_later(
+        row["email"], "Your TOFAA CRM account", eyebrow="Account invitation", heading="Your account is ready",
+        name=body.full_name, intro=["An account has been created for you in TOFAA CRM."],
+        details=[("Sign-in email", row["email"]), ("Your role", role_label(body.role.value)), ("Password", "Ask your admin")],
+        note="You can also sign in without a password: choose the one-time code option and we email you a code.",
+        reason="You get this because an admin added you to TOFAA CRM.", link="/login", button="Sign in",
+    )
     return UserOut(**row)
 
 
@@ -181,9 +191,21 @@ def update_user(actor: Profile, user_id: str, body: UserUpdate) -> UserOut:
         raise ForbiddenError("You cannot remove your own admin access.")
     if not patch:
         raise AppError("Nothing to update.")
+    activating = patch.get("is_active") is True and bool(
+        get_service_client().table("profiles").select("id").eq("id", user_id).eq("is_active", False).execute().data
+    )
     res = get_service_client().table("profiles").update(patch).eq("id", user_id).execute()
     if not res.data:
         raise NotFoundError("User not found.")
+    if activating:  # a sign-up approved, or an account switched back on
+        send_later(
+            res.data[0].get("email"), "Your TOFAA CRM account is active", eyebrow="Account approved",
+            heading="Your account is active", name=res.data[0].get("full_name"),
+            intro=["An admin has activated your account. You can sign in now."],
+            details=[("Sign-in email", res.data[0].get("email")), ("Your role", role_label(str(res.data[0].get("role") or "")))],
+            note="Use the password you chose, or sign in with a one-time code.",
+            reason="You get this because your TOFAA CRM account was activated.", link="/login", button="Sign in",
+        )
     _users_changed()
     write_audit(actor.id, "update", "profiles", user_id, patch)
     return UserOut(**{k: res.data[0].get(k) for k in OUT_COLUMNS}, avatar_url=signed_url(AVATARS, res.data[0].get("avatar_path")))

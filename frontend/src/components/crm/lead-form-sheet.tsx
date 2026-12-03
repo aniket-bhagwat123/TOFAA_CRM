@@ -3,7 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ImagePicker } from "@/components/ui/image-picker";
@@ -18,6 +18,7 @@ import { errorData, fieldErrors, statusOf } from "@/lib/api-errors";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { DuplicateMatch, Lead, LeadMeta } from "@/types/crm";
 import { DuplicateBanner } from "./duplicate-banner";
+import { PhoneField } from "@/components/ui/phone-input";
 
 type Props = { open: boolean; onClose: () => void; onCreated?: () => void };
 
@@ -29,7 +30,7 @@ export function LeadFormSheet({ open, onClose, onCreated }: Props) {
   const [dups, setDups] = useState<DuplicateMatch[]>([]);
   const [useExisting, setUseExisting] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
-  const { register, handleSubmit, watch, setError, reset, formState: { errors, isSubmitting } } = useForm<LeadValues>({ resolver: zodResolver(leadSchema) });
+  const { register, control, handleSubmit, watch, setError, reset, formState: { errors, isSubmitting } } = useForm<LeadValues>({ resolver: zodResolver(leadSchema) });
 
   const company = useDebounce(watch("companyName") ?? "", 500);
   const phone = useDebounce(watch("phone") ?? "", 500);
@@ -89,7 +90,7 @@ export function LeadFormSheet({ open, onClose, onCreated }: Props) {
         <InputField label="Company" required autoFocus placeholder="Enter company name" autoComplete="off" error={errors.companyName?.message} {...register("companyName")} />
         <InputField label="Contact name" required autoComplete="off" error={errors.contactName?.message} {...register("contactName")} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <InputField label="Phone" required type="tel" inputMode="tel" error={errors.phone?.message} {...register("phone")} />
+          <Controller control={control} name="phone" render={({ field }) => <PhoneField label="Phone" required indiaOnly value={field.value ?? ""} onChange={field.onChange} error={errors.phone?.message} />} />
           <InputField label="Email" required type="email" error={errors.email?.message} {...register("email")} />
         </div>
         <p className="-mt-2 text-xs text-slate-500">Phone and email are both marked because at least one of them is needed.</p>

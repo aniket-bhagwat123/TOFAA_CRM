@@ -15,10 +15,12 @@ import { GroupSheet } from "./group-sheet";
 import { useClientFirst } from "@/components/os/client-first";
 import { pickedClient } from "@/lib/selected-client";
 import { usePaged } from "@/components/ui/use-paged";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 type Props = {
   companyId?: string; accounts: { id: string; name: string }[]; showAccount: boolean;
   search: string;                     // the "Search groups" box lives in the page's tabs row
+  onSearch: (value: string) => void;
   creating: boolean; onCreateClose: () => void; // so does "New group"
   onChanged?: () => void;             // groups were added, changed or deleted (the tab count refreshes)
 };
@@ -44,7 +46,7 @@ async function fetchMembers(ids: string[]): Promise<Person[]> {
 }
 
 /** The Groups tab: open a group to see its people, search them, add or remove someone; select groups to delete. */
-export function GroupsPanel({ companyId, accounts, showAccount, search, creating, onCreateClose, onChanged }: Props) {
+export function GroupsPanel({ companyId, accounts, showAccount, search, onSearch, creating, onCreateClose, onChanged }: Props) {
   const mayDelete = canDeletePeople(useAppSelector((s) => s.auth.session?.profile.role));
   const groups = useApi<PeopleGroup[]>("/people-groups", { companyId: companyId || undefined });
   const [open, setOpen] = useState<string | null>(null);
@@ -146,7 +148,7 @@ export function GroupsPanel({ companyId, accounts, showAccount, search, creating
           )}
 
           {groups.loading && !groups.data ? <div className="space-y-3 p-6">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100" />)}</div>
-            : !filtered.length ? <p className="px-6 py-12 text-center text-sm text-slate-500">{search ? "No groups match your search." : "No groups yet. Create one to gift many people of a client at once."}</p>
+            : !filtered.length ? <><p className="px-6 py-12 text-center text-sm text-slate-500">{search ? "No groups match your search." : "No groups yet. Create one to gift many people of a client at once."}</p><DidYouMean term={search} onPick={onSearch} names={list.map((g) => g.name)} /></>
               : (
                 <ul>
                   {paged.rows.map((group) => {
@@ -197,7 +199,7 @@ export function GroupsPanel({ companyId, accounts, showAccount, search, creating
                                 <Button variant="secondary" onClick={() => void loadMembers(group)}>Try again</Button>
                               </div>
                             ) : !shown.length ? (
-                              <p className="rounded-xl border border-slate-200/80 px-4 py-8 text-center text-sm text-slate-500">{query ? "No recipients match your search." : "No one in this group yet."}</p>
+                              <><p className="rounded-xl border border-slate-200/80 px-4 py-8 text-center text-sm text-slate-500">{query ? "No recipients match your search." : "No one in this group yet."}</p><DidYouMean term={query} onPick={(name) => setMemberSearch((c) => ({ ...c, [group.id]: name }))} names={(members[group.id]?.rows ?? []).map((r) => r.name)} /></>
                             ) : (
                               <div className="overflow-hidden rounded-xl border border-slate-200/80">
                                 <table className="hidden w-full text-sm md:table">

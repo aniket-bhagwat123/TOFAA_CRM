@@ -16,6 +16,8 @@ class Settings(BaseSettings):
 
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = ""
+    # Automatic emails (new gift request, sign-up, new user, overdue follow-up, upcoming occasions). Off by default.
+    EMAIL_NOTIFICATIONS_ENABLED: bool = False
 
     SUPABASE_URL: str = ""
     SUPABASE_ANON_KEY: str = ""

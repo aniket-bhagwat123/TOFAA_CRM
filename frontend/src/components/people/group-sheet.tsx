@@ -14,6 +14,7 @@ import { fieldErrors } from "@/lib/api-errors";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { PeopleGroup, PeopleList } from "@/types/people";
 import { mobileText } from "./labels";
+import { DidYouMean, listNames } from "@/components/ui/did-you-mean";
 
 type Props = {
   open: boolean;
@@ -125,6 +126,9 @@ export function GroupSheet({ open, group, accounts, defaultCompanyId, presetIds,
                 </li>
               ))}
               {people.data && people.data.items.length === 0 && <li className="px-3 py-4 text-center text-sm text-slate-400">No people match.</li>}
+              {people.data && people.data.items.length === 0 && (
+                <li><DidYouMean term={search} onPick={setSearch} watch={companyId} load={() => listNames("/people", { companyId }, (x: { name: string }) => x.name)} /></li>
+              )}
             </ul>
             {errors.recipientIds && <p role="alert" className="text-sm text-red-600">{errors.recipientIds}</p>}
           </div>

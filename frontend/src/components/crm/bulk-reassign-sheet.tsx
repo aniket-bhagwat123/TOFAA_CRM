@@ -8,6 +8,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { useApi } from "@/hooks/use-api";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { AssignableUser } from "@/types/crm";
+import { DidYouMean } from "@/components/ui/did-you-mean";
 
 const ROLE_LABEL: Record<string, string> = { kam: "KAM", sales_manager: "Sales manager" };
 
@@ -70,6 +71,7 @@ export function BulkReassignSheet({ leadIds, onClose, onDone }: Props) {
           })}
           {users.loading && !users.data && <li className="px-3 py-4 text-center text-sm text-slate-400">Loading…</li>}
           {users.data && !shown.length && <li className="px-3 py-4 text-center text-sm text-slate-400">No people match.</li>}
+          {users.data && !shown.length && <li><DidYouMean term={search} onPick={setSearch} names={people.map((u) => u.fullName)} /></li>}
         </ul>
         {users.error && <p role="alert" className="text-sm text-red-600">{users.error}</p>}
         <label className="block space-y-1">
