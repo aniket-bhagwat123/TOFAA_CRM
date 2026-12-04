@@ -82,8 +82,9 @@ def apply() -> dict | None:
     except Exception as exc:  # noqa: BLE001 - database down or table not created yet
         log.warning("connection settings could not be read: %s", type(exc).__name__)
         return None
-    setattr(settings, KEY_ATTR, saved.get("apiKey") or _ENV["key"])
-    setattr(settings, URL_ATTR, saved.get("peerUrl") or _ENV["url"])
+    env_only = settings.CONNECTION_USE_ENV and settings.ENVIRONMENT == "development"
+    setattr(settings, KEY_ATTR, (not env_only and saved.get("apiKey")) or _ENV["key"])
+    setattr(settings, URL_ATTR, (not env_only and saved.get("peerUrl")) or _ENV["url"])
     try:
         after_apply()
     except Exception:  # noqa: BLE001

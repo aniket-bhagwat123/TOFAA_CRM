@@ -20,6 +20,7 @@ MORNING_HOUR = 8
 EVENING_HOUR = 18
 # Alerts that are also emailed: key prefix -> how that email reads.
 EMAILS = {
+    "giftdelivery:": {"eyebrow": "Gift request", "button": "View request", "reason": "You get this because you are the KAM for this client.", "note": "Check the new details before preparing the proposal."},
     "giftreq:": {"eyebrow": "Gift request", "button": "Review request", "reason": "You get this because you are the KAM for this client.",
                  "note": "Open the request to start the review and reply to the client."},
     "signup:": {"eyebrow": "Account approval", "button": "Review sign-up", "reason": "You get this because you are a TOFAA CRM admin.",

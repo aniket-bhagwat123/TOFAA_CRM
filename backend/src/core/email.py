@@ -1,14 +1,15 @@
-"""Sending email through Resend (already a dependency). Used for quotations."""
+"""Sending email: Microsoft Graph when it is set up, otherwise Resend."""
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from src.core import graph_mail
 from src.core.config import settings
 from src.core.email_layout import render
 from src.core.errors import AppError
 
 log = logging.getLogger(__name__)
-_outbox = ThreadPoolExecutor(max_workers=1, thread_name_prefix="email")  # one at a time: Resend limits the rate
+_outbox = ThreadPoolExecutor(max_workers=1, thread_name_prefix="email")  # one at a time: providers limit the rate
 
 
 def notifications_on() -> bool:
@@ -30,16 +31,23 @@ def _deliver(to: str, subject: str, html: str) -> None:
         send_email(to, subject, html)
     except Exception:  # noqa: BLE001
         log.warning("notification email failed: %s", subject, exc_info=True)
-    time.sleep(0.6)
+    time.sleep(graph_mail.PAUSE_SECONDS if graph_mail.configured() else 0.6)
 
 
 def email_enabled() -> bool:
-    return bool(settings.RESEND_API_KEY and settings.RESEND_FROM_EMAIL)
+    return graph_mail.configured() or bool(settings.RESEND_API_KEY and settings.RESEND_FROM_EMAIL)
 
 
 def send_email(to: str, subject: str, html: str, attachments: list[tuple[str, bytes]] | None = None) -> None:
     if not email_enabled():
-        raise AppError("Email is not set up yet. Add RESEND_API_KEY and RESEND_FROM_EMAIL on the server, or send by WhatsApp.", status_code=503)
+        raise AppError("Email is not set up yet. Add the MS_ mail settings on the server, or send by WhatsApp.", status_code=503)
+    if graph_mail.configured():
+        try:
+            graph_mail.send(to, subject, html, attachments)
+        except graph_mail.MailError as exc:
+            log.error("email send failed: %s", exc)
+            raise AppError("The email could not be sent. Check the address and try again.", status_code=502) from exc
+        return
     import resend
 
     resend.api_key = settings.RESEND_API_KEY

@@ -89,7 +89,7 @@ export function AddClientSheet({ open, onClose, onDone }: Props) {
             )}
           </div>
         )}
-        <InputField label="Company" required autoFocus placeholder="Enter company name" value={v.companyName} onChange={set("companyName")} error={errors.companyName} />
+        <InputField label="Company Name" required autoFocus placeholder="Enter company name" value={v.companyName} onChange={set("companyName")} error={errors.companyName} />
         <InputField label="Contact name" required value={v.contactName} onChange={set("contactName")} error={errors.contactName} />
         <div className="grid gap-4 sm:grid-cols-2">
           <PhoneField label="Phone" required indiaOnly value={v.phone} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />

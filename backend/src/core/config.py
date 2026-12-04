@@ -14,6 +14,11 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGIN_REGEX: str = ""
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # Microsoft Graph mail. When all four are set it is used instead of Resend. Keep the secret out of Git.
+    MS_TENANT_ID: str = ""
+    MS_CLIENT_ID: str = ""
+    MS_CLIENT_SECRET: str = ""
+    MS_SENDER_EMAIL: str = ""
     RESEND_API_KEY: str = ""
     RESEND_FROM_EMAIL: str = ""
     # Automatic emails (new gift request, sign-up, new user, overdue follow-up, upcoming occasions). Off by default.
@@ -66,6 +71,8 @@ class Settings(BaseSettings):
     GIFTING_OS_API_KEY: str = ""
     # People are mastered here and mirrored in Gifting OS. After a People change the CRM tells Gifting OS at this base
     # address (e.g. http://127.0.0.1:8001; https in production). Empty = no notice (Gifting OS then catches up itself).
+    # Local development only: use the key and address in .env, not the ones saved in the (shared) database.
+    CONNECTION_USE_ENV: bool = False
     GIFTING_OS_API_URL: str = ""
     # Two-way client sync with Gifting OS: every this many seconds, and right after a client change. 0 = off.
     GIFTING_CLIENT_SYNC_SECONDS: int = 0

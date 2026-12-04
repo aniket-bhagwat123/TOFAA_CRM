@@ -1,12 +1,14 @@
 "use client";
 /** One gift request, laid out like Gifting OS's request page, in the CRM's colours. */
-import { ChevronLeft, Gift } from "lucide-react";
+import { ChevronLeft, Gift, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useEffect, type ReactNode } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
+import { DeliveryDialog } from "@/components/gifting/delivery-dialog";
 import { RequestActions } from "@/components/gifting/request-actions";
 import { budgetLabel, codeOf, day, dayTime, GIFT_PURPOSES, GIFT_STYLES, INITIATED_VIA, inr, labelFrom, metaOf, shortDay, StatusChip } from "@/components/gifting/shared";
 import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Spinner } from "@/components/ui/spinner";
@@ -28,7 +30,9 @@ const NEXT: Partial<Record<GiftStatus, { title: string; text: string; tone?: str
   DISPATCHED: { title: "The gift is on its way", text: "Mark it delivered when it reaches the recipient.", tone: "border-sky-200 bg-sky-50/60" },
   DELIVERED: { title: "Delivered", text: "The gift reached the recipient.", tone: "border-emerald-200 bg-emerald-50/60" },
 };
+/** The same status before and after marks a delivery change, not a step. */
 function eventTitle(to: GiftStatus, from?: GiftStatus | null) {
+  if (from === to) return "Delivery details changed";
   switch (to) {
     case "SUBMITTED": return from === "NEEDS_INFO" ? "Resubmitted" : "Submitted";
     case "IN_REVIEW": return "Review started";
@@ -47,6 +51,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
   const { id } = use(params);
   const role = useAppSelector((s) => s.auth.session?.profile.role);
   const router = useRouter();
+  const [editingDelivery, setEditingDelivery] = useState(false);
   const allowed = role === "admin" || role === "sales_manager" || role === "kam";
   useEffect(() => { if (role && !allowed) router.replace("/dashboard"); }, [role, allowed, router]);
   const detail = useApi<GiftRequestDetail>(allowed ? `/gifting-requests/${id}` : null);
@@ -66,6 +71,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
   const options = r.proposal?.options ?? [];
   const approved = APPROVED.includes(r.status);
   const next = NEXT[r.status];
+  const hasPreferences = !!(r.relationship || r.relationshipContext || r.giftStyle || r.giftPurpose || r.interests?.length);
 
   return (
     <div className="space-y-5">
@@ -123,24 +129,27 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
           {!!data.allowedActions?.length && (
             <Card className="space-y-3 border-brand/30 bg-brand-soft/40 p-5">
               <div><h3 className="font-semibold text-slate-900">Team actions</h3><p className="text-sm text-slate-500">Move this request along.</p></div>
-              <RequestActions key={`${r.id}:${r.status}`} requestId={r.id} allowed={data.allowedActions} onDone={(updated) => { detail.setData(updated); void detail.reload(); }} />
+              <RequestActions key={`${r.id}:${r.status}`} requestId={r.id} allowed={data.allowedActions} proposal={r.proposal} onDone={(updated) => { detail.setData(updated); void detail.reload(); }} />
             </Card>
           )}
           {data.actionsEnabled === false && <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">{data.pilotOnly ? "View only. Changes from the CRM are in a pilot that does not include you yet." : "View only. Acting from the CRM is switched off; use Gifting OS."}</p>}
 
           <Card className="space-y-5 p-6">
-            <h3 className="text-base font-semibold text-slate-900">Request brief</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-semibold text-slate-900">Request brief</h3>
+              {data.canEditDelivery && <Button variant="secondary" onClick={() => setEditingDelivery(true)}><Pencil className="h-4 w-4" />Edit delivery details</Button>}
+            </div>
             <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-3">
               <Brief label="Request ID">{r.requestCode}</Brief><Brief label="Recipient">{r.recipientName}</Brief>
               <Brief label={r.eventName ? "Event" : "Occasion"}>{r.occasionName ?? (r.eventName ? `${r.eventName}${r.eventDate ? ` · ${shortDay(r.eventDate)}` : ""}` : null)}</Brief>
               <Brief label="Required delivery date">{r.deliveryDate ? day(r.deliveryDate) : null}</Brief><Brief label="Budget">{budgetLabel(r)}</Brief><Brief label="Initiated by">{r.initiatedVia ? labelFrom(INITIATED_VIA, r.initiatedVia) : null}</Brief>
             </dl>
-            <dl className="grid gap-x-8 gap-y-4 border-t border-slate-200 pt-4 text-sm sm:grid-cols-3">
+            {hasPreferences && <dl className="grid gap-x-8 gap-y-4 border-t border-slate-200 pt-4 text-sm sm:grid-cols-3">
               <Brief label="Relationship">{[r.relationship, r.relationshipContext].filter(Boolean).join(" · ")}</Brief>
               <Brief label="Gift style">{r.giftStyle ? labelFrom(GIFT_STYLES, r.giftStyle) : null}</Brief>
               <Brief label="Gift purpose">{r.giftPurpose ? labelFrom(GIFT_PURPOSES, r.giftPurpose) : null}</Brief>
               <Brief label="Interests">{r.interests?.join(", ")}</Brief>
-            </dl>
+            </dl>}
             <dl className="space-y-4 border-t border-slate-200 pt-4 text-sm">
               <Brief label="Delivery address">{r.deliveryAddress}</Brief><Brief label="Gift message">{r.message ? `“${r.message}”` : null}</Brief>
               <Brief label="Special instructions">{r.specialInstructions}</Brief><Brief label="Gift preferences">{r.giftPreferences}</Brief>
@@ -165,7 +174,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{eventTitle(h.toStatus, h.fromStatus)}</p>
                     <p className="text-xs text-slate-500">{h.actorName ?? "TOFAA"}{h.actorRole === "KAM" ? " (KAM)" : h.actorRole === "SUPER_ADMIN" ? " (TOFAA)" : ""} · {dayTime(h.createdAt)}</p>
-                    {h.note && <p className="mt-1 break-words rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">{h.note}</p>}
+                    {h.note && <p className="mt-1 whitespace-pre-line break-words rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs">{h.note}</p>}
                   </div>
                 </li>
               ))}
@@ -173,6 +182,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
           </Card>
         </aside>
       </div>
+      {editingDelivery && <DeliveryDialog request={r} onClose={() => setEditingDelivery(false)} onDone={(updated) => { detail.setData(updated); void detail.reload(); }} />}
     </div>
   );
 }

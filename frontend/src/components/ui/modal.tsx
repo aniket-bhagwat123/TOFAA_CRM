@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { cn } from "@/lib/utils";
 import { DialogHeader, type Tone } from "./dialog-header";
 
-const WIDTH = { md: "max-w-lg", lg: "max-w-3xl", xl: "max-w-5xl" };
+const WIDTH = { md: "max-w-lg", "2xl": "max-w-2xl", lg: "max-w-3xl", xl: "max-w-5xl" };
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Props = { open: boolean; title: string; onClose: () => void; children: ReactNode; width?: keyof typeof WIDTH; subtitle?: string; icon?: LucideIcon; tone?: Tone };

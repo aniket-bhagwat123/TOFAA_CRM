@@ -20,6 +20,7 @@ class Option(CamelModel):
     name: str = Field(min_length=1, max_length=180)
     description: str | None = Field(default=None, max_length=1000)
     price: float = Field(ge=0, le=9_999_999_999)
+    image_url: str | None = Field(default=None, max_length=1000, pattern=r"^https?://")
 
 
 class Proposal(CamelModel):
@@ -64,6 +65,24 @@ def act(request_id: UUID, body: Action, user: CurrentUserDep):
         for option in proposal["options"]:
             option["price"] = round(option["price"], 2)
     return {"data": service.act(user, str(request_id), body.action, body.note, proposal), "message": "Gift request updated."}
+
+
+@router.post("/{request_id}/proposal-image")
+async def proposal_image(request_id: UUID, user: CurrentUserDep, file: UploadFile = File(...)):
+    data = await file.read(service.PHOTO_MAX_BYTES + 1)
+    return {"data": await run_in_threadpool(service.proposal_image, user, str(request_id), data), "message": "Photo uploaded."}
+
+
+class Delivery(CamelModel):
+    delivery_date: date | None = None
+    delivery_address: str | None = Field(default=None, max_length=600)
+    reason: str | None = Field(default=None, max_length=500)
+
+
+@router.patch("/{request_id}/delivery")
+def change_delivery(request_id: UUID, body: Delivery, user: CurrentUserDep):
+    data = service.change_delivery(user, str(request_id), body.delivery_date, body.delivery_address, body.reason)
+    return {"data": data, "message": "Delivery details updated."}
 
 
 # --- occasions, events and new requests -------------------------------------------------------------------------------

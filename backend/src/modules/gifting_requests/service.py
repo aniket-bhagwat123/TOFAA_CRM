@@ -3,6 +3,7 @@
 Which clients someone may see is decided here, with the same rule as People: an admin sees every linked client
 account, a KAM only the accounts they own. Only those Gifting OS client ids are ever sent to Gifting OS.
 """
+import base64
 import logging
 import threading
 from datetime import date, datetime, timedelta, timezone
@@ -12,6 +13,7 @@ import httpx
 
 from src.core.config import settings
 from src.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
+from src.core.images import sniff
 from src.core.money import format_inr
 from src.core.soft_delete import live
 from src.core.supabase import get_service_client
@@ -25,8 +27,12 @@ PLANNING = "/api/v1/integrations/crm/planning"
 TIMEOUT_SECONDS = 20
 NOT_CONNECTED = "The Gifting OS connection is not set up (GIFTING_OS_API_URL / GIFTING_OS_API_KEY)."
 UNREACHABLE = "Gifting OS could not be reached. Try again in a moment."
+OUTDATED = "The connected Gifting OS does not have this feature yet. Deploy the latest Gifting OS and try again."
 PASS_THROUGH = {403, 404, 409, 422}  # Gifting OS refusals the person should read as they are
 ALERT_DAYS = 3  # only requests submitted this recently raise an alert
+PHOTO_MAX_BYTES = 5 * 1024 * 1024
+DELIVERY_ROLES = (Role.ADMIN, Role.KAM)  # who may change delivery details from the CRM; a KAM only for their own accounts
+DELIVERY_STATUSES = {"SUBMITTED", "IN_REVIEW", "NEEDS_INFO", "PROPOSAL_READY"}  # not once confirmed
 
 
 def may_act(user: Profile) -> bool:
@@ -58,6 +64,8 @@ def _call(path: str, body: dict[str, Any], base: str = PATH) -> dict[str, Any]:
     try:
         res = httpx.post(settings.GIFTING_OS_API_URL.rstrip("/") + base + path, json=body,
                          headers={"X-API-Key": settings.GIFTING_OS_API_KEY}, timeout=TIMEOUT_SECONDS, follow_redirects=False)
+        if res.status_code == 404 and _no_such_address(res):  # an older Gifting OS, not a missing request
+            raise AppError(OUTDATED, status_code=502)
         if res.status_code == 404 and base == PATH and path != "/search":
             raise NotFoundError("Gift request not found.")
         if res.status_code in PASS_THROUGH:
@@ -67,6 +75,15 @@ def _call(path: str, body: dict[str, Any], base: str = PATH) -> dict[str, Any]:
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         log.warning("Gifting OS gift request call failed: %s", type(exc).__name__)
         raise AppError(UNREACHABLE, status_code=502) from exc
+
+
+def _no_such_address(res: httpx.Response) -> bool:
+    """The framework's own 404 says just "Not Found"; a missing record names what is missing."""
+    try:
+        body = res.json()
+        return (body.get("message") or body.get("detail")) == "Not Found"
+    except (ValueError, AttributeError):
+        return False
 
 
 def _named(item: dict, linked: dict) -> dict:
@@ -99,6 +116,10 @@ def search(user: Profile, *, company_id: str | None, status: str | None, search:
 def _shaped(user: Profile, data: dict, linked: dict) -> dict:
     """A request as the CRM shows it: its account, this person's allowed steps, and the OMS step when OMS is set up."""
     out = {**data, "request": _named(data["request"], linked), "omsEnabled": oms.configured()}
+    out["canEditDelivery"] = bool(
+        may_act(user) and data.get("actionsEnabled") and getattr(user, "role", None) in DELIVERY_ROLES
+        and data["request"].get("status") in DELIVERY_STATUSES
+    )
     if not may_act(user):
         out.update(actionsEnabled=False, allowedActions=[], pilotOnly=True)
     elif oms.configured():
@@ -136,6 +157,52 @@ def act(user: Profile, request_id: str, action: str, note: str | None, proposal:
     return _shaped(user, data, linked)
 
 
+def proposal_image(user: Profile, request_id: str, data: bytes) -> dict:
+    """Save a photo for a proposal option in Gifting OS and return its address."""
+    require_may_act(user)
+    linked = accounts(user)
+    if not linked:
+        raise NotFoundError("Gift request not found.")
+    if len(data) > PHOTO_MAX_BYTES:
+        raise AppError("The photo must be 5 MB or smaller.", status_code=413)
+    kind = sniff(data)
+    if not kind:
+        raise AppError("Use a PNG, JPEG or WebP picture.", status_code=422)
+    return _call(f"/{request_id}/proposal-image", {
+        "tenantIds": list(linked), "content": base64.b64encode(data).decode(), "contentType": kind[0],
+    })
+
+
+def change_delivery(user: Profile, request_id: str, delivery_date: date | None, delivery_address: str | None, reason: str | None) -> dict:
+    require_may_act(user)
+    if user.role not in DELIVERY_ROLES:
+        raise ForbiddenError("Only the account's KAM or an admin can change delivery details.")
+    linked = accounts(user)
+    if not linked:
+        raise NotFoundError("Gift request not found.")
+    data = _call(f"/{request_id}/delivery", {
+        "tenantIds": list(linked), "actorId": user.id, "actorName": (user.full_name or "TOFAA team")[:100],
+        "deliveryDate": delivery_date and delivery_date.isoformat(), "deliveryAddress": delivery_address, "reason": reason,
+    })
+    return _shaped(user, data, linked)
+
+
+def raise_delivery_alerts(user: Profile) -> None:
+    """A bell alert when a client changes the delivery date or address (once per change)."""
+    from src.modules.notifications.service import notify  # that module calls this one
+
+    linked = accounts(user)
+    if not linked:
+        return
+    for change in _call("/delivery-changes", {"tenantIds": list(linked)}):
+        account = (linked.get(str(change["tenantId"])) or {}).get("name") or "A client"
+        notify(user.id, f"giftdelivery:{change['eventId']}", "Delivery details changed",
+               f"{account}: {change['title']}", f"/gifting-requests?open={change['requestId']}", {
+                   "intro": [f"{account} changed where or when a gift should be delivered.", *(change.get("note") or "").splitlines()],
+                   "details": [("Client", account), ("Request ID", change.get("requestCode")), ("Request", change["title"])],
+               })
+
+
 def raise_alerts(user: Profile) -> int:
     """A bell alert for each recently submitted request of this KAM's clients (once per request and submission)."""
     from src.modules.notifications.service import notify  # that module calls this one
@@ -144,11 +211,12 @@ def raise_alerts(user: Profile) -> int:
     since = datetime.now(timezone.utc) - timedelta(days=ALERT_DAYS)
     raised = 0
     for r in found["items"]:
-        at = datetime.fromisoformat(str(r["updatedAt"]).replace("Z", "+00:00"))
+        sent = r.get("submittedAt") or r["updatedAt"]  # a delivery change moves updatedAt, which must not alert again
+        at = datetime.fromisoformat(str(sent).replace("Z", "+00:00"))
         if at < since:
             continue
         due, budget = r.get("deliveryDate"), r.get("requestedBudget")
-        notify(user.id, f"giftreq:{r['id']}:{r['updatedAt']}", "New gift request",
+        notify(user.id, f"giftreq:{r['id']}:{sent}", "New gift request",
                f"{r.get('accountName') or 'A client'}: {r['title']}", f"/gifting-requests?open={r['id']}", {
                    "intro": ["Your client has sent a new gift request that is waiting for review."],
                    "details": [("Client", r.get("accountName")), ("Request ID", r.get("requestCode")), ("Request", r["title"]),
@@ -166,10 +234,11 @@ def raise_alerts_in_background(user: Profile) -> None:
         return
 
     def run() -> None:
-        try:
-            raise_alerts(user)
-        except Exception as exc:  # noqa: BLE001 - the next poll tries again
-            log.warning("gift request alerts failed: %s", type(exc).__name__)
+        for check in (raise_alerts, raise_delivery_alerts):
+            try:
+                check(user)
+            except Exception as exc:  # noqa: BLE001 - the next poll tries again
+                log.warning("gift request alerts failed: %s", type(exc).__name__)
 
     threading.Thread(target=run, name="gift-request-alerts", daemon=True).start()
 

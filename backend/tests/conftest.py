@@ -14,3 +14,11 @@ def _default_app_settings(monkeypatch):
     from src.core import app_settings
 
     monkeypatch.setattr(app_settings, "all_settings", lambda: {k: v for k, v in app_settings.DEFAULTS.items()})
+
+
+@pytest.fixture(autouse=True)
+def _no_real_mail(monkeypatch):
+    """The developer's .env holds a working mail secret: tests start with Microsoft mail switched off."""
+    from src.core.config import settings
+
+    monkeypatch.setattr(settings, "MS_CLIENT_SECRET", "")

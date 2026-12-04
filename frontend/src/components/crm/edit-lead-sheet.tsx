@@ -80,7 +80,7 @@ export function EditLeadSheet({ lead, meta, open, onClose, onSaved }: Props) {
     <Sheet open={open} title="Edit details" subtitle={lead.company.name} icon={Pencil} tone="violet" onClose={onClose} width="lg">
       <div className="space-y-4">
         <ImagePicker label="Photo" name={v.contactName} file={photo} onChange={setPhoto} existingUrl={lead.contact.photoUrl} hint="JPEG, PNG or WebP. Choose a new one to replace it." />
-        <InputField label="Company" required placeholder="Enter company name" value={v.companyName ?? ""} onChange={set("companyName")} error={errors.companyName} />
+        <InputField label="Company Name" required placeholder="Enter company name" value={v.companyName ?? ""} onChange={set("companyName")} error={errors.companyName} />
         <InputField label="Contact name" required value={v.contactName ?? ""} onChange={set("contactName")} error={errors.contactName} />
         <div className="grid gap-4 sm:grid-cols-2">
           <PhoneField label="Phone" required indiaOnly value={v.phone ?? ""} onChange={(value) => set("phone")({ target: { value } })} error={errors.phone} />

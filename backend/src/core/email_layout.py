@@ -1,7 +1,22 @@
 """The one design every email uses, matching the "Reset your password" email. All text passed in is escaped here."""
+import re
 from html import escape
 
-FONT = "font-family:Inter,'Segoe UI',Arial,Helvetica,sans-serif"
+FONT = "font-family:'Segoe UI',Arial,Helvetica,sans-serif"
+_TEXT_TAG = re.compile(r"<(td|p|h1|a|div)\b([^>]*)>")
+
+
+def with_font(html: str) -> str:
+    """Put the font on every element that holds text. Many mail apps drop the body's style and fall back to Times."""
+    def add(match: re.Match) -> str:
+        tag, rest = match.groups()
+        if "font-family" in rest:
+            return match.group(0)
+        if 'style="' in rest:
+            return f"<{tag}{rest.replace('style=' + chr(34), 'style=' + chr(34) + FONT + ';', 1)}>"
+        return f'<{tag} style="{FONT}"{rest}>'
+
+    return _TEXT_TAG.sub(add, html)
 
 
 def _p(text: str, extra: str = "margin:0 0 16px") -> str:
@@ -47,7 +62,7 @@ def render(
         body += ('<hr style="margin:26px 0 18px;border:0;border-top:1px solid #E3E5EB">'
                  '<p style="margin:0;color:#5E6678;font-size:12px;line-height:1.6">If the button doesn’t work, copy and paste this link into your browser:<br>'
                  f'<a href="{escape(button[1])}" style="color:#0B6B57;word-break:break-all">{escape(button[1])}</a></p>')
-    return f"""<!doctype html>
+    return with_font(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{escape(heading)}</title></head>
 <body style="margin:0;background:#F5F7F9;{FONT};color:#161B26">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F5F7F9;padding:32px 12px"><tr><td align="center">
@@ -61,4 +76,4 @@ def render(
 {body}
 </td></tr>
 <tr><td bgcolor="#F5F7F9" style="padding:18px 36px;background:#F5F7F9;color:#5E6678;font-size:11px;line-height:1.6;border-top:1px solid #E3E5EB">{escape(reason)}{"<br>" + escape(footer) if footer else ""}</td></tr>
-</table></td></tr></table></body></html>"""
+</table></td></tr></table></body></html>""")

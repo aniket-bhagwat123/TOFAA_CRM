@@ -87,7 +87,7 @@ export function LeadFormSheet({ open, onClose, onCreated }: Props) {
     <Sheet open={open} title="Add lead" subtitle="Company, contact and a phone or email" icon={UserPlus} tone="violet" onClose={onClose} width="lg">
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <ImagePicker label="Photo" name={contactName} file={photo} onChange={setPhoto} hint="The client or their logo. JPEG, PNG or WebP. Optional." />
-        <InputField label="Company" required autoFocus placeholder="Enter company name" autoComplete="off" error={errors.companyName?.message} {...register("companyName")} />
+        <InputField label="Company Name" required autoFocus placeholder="Enter company name" autoComplete="off" error={errors.companyName?.message} {...register("companyName")} />
         <InputField label="Contact name" required autoComplete="off" error={errors.contactName?.message} {...register("contactName")} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Controller control={control} name="phone" render={({ field }) => <PhoneField label="Phone" required indiaOnly value={field.value ?? ""} onChange={field.onChange} error={errors.phone?.message} />} />

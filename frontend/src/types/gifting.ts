@@ -30,6 +30,7 @@ export type GiftRequestDetail = {
   actionsEnabled?: boolean;
   pilotOnly?: boolean;
   allowedActions?: GiftAction[];
+  canEditDelivery?: boolean;
   request: GiftRequest;
   history: { id: string; fromStatus?: GiftStatus | null; toStatus: GiftStatus; note?: string | null; createdAt: string; actorName?: string | null; actorRole?: string | null }[];
 };
