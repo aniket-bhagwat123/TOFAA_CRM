@@ -22,6 +22,7 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import type { PlanningOptions } from "@/types/gifting";
 import type { PeopleList, Person, PersonAddress } from "@/types/people";
 import { budgetLabel, day, GIFT_PURPOSES, GIFT_STYLES, INTERESTS, labelFrom, parseBudget, RELATIONSHIP_OPTIONS, shortDay } from "./shared";
+import { OccasionPicker } from "./occasion-picker";
 import { RecipientPicker } from "./recipient-picker";
 
 type Style = "PREMIUM" | "THOUGHTFUL" | "PERSONALISED";
@@ -59,14 +60,18 @@ function Summary({ rows }: { rows: [string, string][] }) {
 
 /** A new occasion for the client, made in a dialog over the request. React passes the dialog's events on to the wizard's
  *  <form>, so it has no form of its own and Enter saves the occasion. */
-function NewOccasion({ companyId, defaultDay, onCreated }: { companyId: string; defaultDay: string; onCreated: (id: string) => void }) {
+function NewOccasion({ companyId, defaultDay, request, onRequested, onCreated }: {
+  companyId: string; defaultDay: string; request: string | null; onRequested: () => void; onCreated: (id: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [errors, setErrors] = useState<{ name?: string; date?: string }>({});
   const [saving, setSaving] = useState(false);
 
-  const start = () => { setName(""); setDate(defaultDay >= todayIso() ? defaultDay : ""); setErrors({}); setOpen(true); };
+  const start = (typed = "") => { setName(typed.slice(0, 150)); setDate(defaultDay >= todayIso() ? defaultDay : ""); setErrors({}); setOpen(true); };
+  // asked for from the occasion box, with the name typed there; cleared so a remount does not open it again
+  useEffect(() => { if (request !== null) { start(request); onRequested(); } }, [request]); // eslint-disable-line react-hooks/exhaustive-deps
   async function save() {
     if (saving) return;
     const found = { name: name.trim() ? undefined : "Name the occasion.", date: date ? undefined : "Pick the date." };
@@ -83,7 +88,7 @@ function NewOccasion({ companyId, defaultDay, onCreated }: { companyId: string; 
   const close = () => { if (!saving) setOpen(false); };
   return (
     <>
-      <button type="button" onClick={start} disabled={!companyId} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Create occasion</button>
+      <button type="button" onClick={() => start()} disabled={!companyId} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Create occasion</button>
       <Sheet open={open} title="Create occasion" subtitle="Add an occasion and use it for this request." icon={Plus} onClose={close}>
         <div className="space-y-4" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") { e.preventDefault(); void save(); } }}>
           <InputField label="Occasion name" required autoFocus maxLength={150} value={name} error={errors.name} onChange={(e) => { setName(e.target.value); setErrors((x) => ({ ...x, name: undefined })); }} />
@@ -115,6 +120,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
   const [leaving, setLeaving] = useState(false);
   const [addingPerson, setAddingPerson] = useState<string | null>(null); // the name the new recipient starts with
   const [done, setDone] = useState<{ id: string; requestCode?: string } | null>(null);
+  const [newOccasion, setNewOccasion] = useState<string | null>(null); // the name the new occasion starts with
   const q = useDebounce(search, 300);
 
   const set = (patch: Partial<Form>) => { setFormState((c) => ({ ...c, ...patch })); setDirty(true); setErrors({}); };
@@ -214,7 +220,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-0 sm:p-4">
       {addingPerson !== null && account && (
         <div onSubmit={(e) => e.stopPropagation()}>
-          <RecipientPanel open person={null} accounts={[account]} defaultCompanyId={account.id} initialName={addingPerson} onClose={() => setAddingPerson(null)} onSaved={(id) => void personAdded(id)} />
+          <RecipientPanel open person={null} accounts={[account]} defaultCompanyId={account.id} initialName={addingPerson} doneLabel="Use in this form" onClose={() => setAddingPerson(null)} onSaved={(id) => void personAdded(id)} />
         </div>
       )}
       <div role="dialog" aria-modal="true" aria-label="New gift request" className="animate-rise flex h-full w-full max-w-5xl flex-col overflow-hidden bg-white shadow-sheet sm:h-auto sm:max-h-[92vh] sm:rounded-2xl">
@@ -270,8 +276,10 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
                       ) : <button type="button" disabled={!account} onClick={() => setAddingPerson("")} className="inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline disabled:opacity-50 disabled:hover:no-underline"><Plus className="h-3.5 w-3.5" />Add new recipient</button>}
                     </div>
                     <div>
-                      <SelectField label="Occasion or event" required value={form.source} error={errors.source} placeholder="Select an occasion or event" options={sources} onChange={(e) => set({ source: e.target.value })} />
+                      <OccasionPicker companyId={form.companyId} value={form.source} choices={sources} loading={options.loading} error={errors.source}
+                        onSelect={(source) => set({ source })} onAdd={options.data && options.data.actionsEnabled !== false ? setNewOccasion : undefined} />
                       {options.data?.actionsEnabled !== false && <NewOccasion key={form.companyId} companyId={form.companyId} defaultDay={form.deliveryDate}
+                        request={newOccasion} onRequested={() => setNewOccasion(null)}
                         onCreated={(id) => { void options.reload(); set({ source: `occasion:${id}` }); }} />}
                     </div>
                     <DatePicker label="Required delivery date" required min={todayIso()} value={form.deliveryDate} error={errors.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} />

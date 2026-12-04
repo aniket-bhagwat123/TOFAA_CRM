@@ -27,6 +27,7 @@ type Props = {
   initialName?: string; // adding: the name already typed in a search that did not find them
   onClose: () => void;
   onSaved: (addedId?: string) => void; // the new person's id, when one was added
+  doneLabel?: string; // added from inside another form: the one button that goes back to it
 };
 
 /** Numbered steps joined by a line. A finished step shows a tick and can be clicked to go back. */
@@ -84,12 +85,43 @@ function SidePanel({ client, title, description, icon, stepper, footer, onSubmit
   );
 }
 
+/** The "Recipient added" message: a small dialog in the middle of the screen, as in Gifting OS. */
+function RecipientAdded({ result, doneLabel, onAddAnother, onClose }: { result: SaveResult; doneLabel?: string; onAddAnother?: () => void; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="recipient-added-title" className="animate-rise max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 shadow-sheet">
+        <div className="text-center">
+          <CheckCircle2 className="mx-auto h-11 w-11 text-brand" aria-hidden="true" />
+          <h2 id="recipient-added-title" className="mt-3 text-lg font-semibold text-slate-900">Recipient added</h2>
+          <p className="mt-1 break-words text-sm text-slate-500"><span className="font-semibold capitalize text-slate-900">{result.name}</span> is saved and shared with Gifting OS.</p>
+        </div>
+        {result.warnings.length > 0 && (
+          <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">Some details could not be saved</p>
+            <ul className="mt-1 list-disc pl-5">{result.warnings.map((w, i) => <li key={i}>{w.section}: {w.message}</li>)}</ul>
+          </div>
+        )}
+        <div className="mt-5 flex flex-wrap gap-3">
+          {onAddAnother && <Button type="button" variant="secondary" className="flex-1" onClick={onAddAnother}><UserPlus className="h-4 w-4" />Add another</Button>}
+          <Button type="button" autoFocus className="flex-1" onClick={onClose}>{doneLabel ?? "Done"}</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function RecipientPanel(props: Props) {
   // Mounted only while open, so every opening starts clean.
   return props.open ? <Panel {...props} /> : null;
 }
 
-function Panel({ person, accounts, defaultCompanyId, initialName, onClose, onSaved }: Props) {
+function Panel({ person, accounts, defaultCompanyId, initialName, onClose, onSaved, doneLabel }: Props) {
   const editing = !!person;
   const userId = useAppSelector((s) => s.auth.session?.profile.id);
   const key = draftKey(userId);
@@ -202,20 +234,7 @@ function Panel({ person, accounts, defaultCompanyId, initialName, onClose, onSav
   }, [editing, result, data, resume, first, onClose]);
   const startAgain = () => { clearDraft(key); setStep(0); setReached(0); setData({ ...EMPTY, companyId: startCompany }); setPhoto(null); setDuplicates([]); setErrors({}); setResult(null); setSavedAt(null); };
 
-  if (result) {
-    return (
-      <SidePanel title="Recipient added" description="The recipient is saved and shared with Gifting OS." icon={<CheckCircle2 className="h-5 w-5" />} onClose={onClose}
-        footer={<div className="flex flex-wrap gap-3"><Button type="button" variant="secondary" className="flex-1" onClick={startAgain}><UserPlus className="h-4 w-4" />Add another</Button><Button type="button" className="flex-1" onClick={onClose}>Close</Button></div>}>
-        <p className="text-sm font-semibold">{result.name}</p>
-        {result.warnings.length > 0 && (
-          <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            <p className="font-semibold">Some details could not be saved</p>
-            <ul className="mt-1 list-disc pl-5">{result.warnings.map((w, i) => <li key={i}>{w.section}: {w.message}</li>)}</ul>
-          </div>
-        )}
-      </SidePanel>
-    );
-  }
+  if (result) return <RecipientAdded result={result} doneLabel={doneLabel} onAddAnother={doneLabel ? undefined : startAgain} onClose={onClose} />;
 
   const labels = ["Recipient Details", "Occasions", editing ? "Preferences & Delivery" : "Delivery Address", "Review & Save"];
   const hints = [

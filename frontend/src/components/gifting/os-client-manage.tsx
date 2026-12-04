@@ -1,14 +1,12 @@
 "use client";
 /** The client's Gifting OS details and logins, changed from the CRM. Everything is saved in Gifting OS. */
-import { Building2, ImagePlus, Trash2, UserCog } from "lucide-react";
+import { Building2, Loader2, Trash2, UploadCloud, UserCog } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { Sheet } from "@/components/ui/sheet";
-import { fieldErrors } from "@/lib/api-errors";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { GiftingClient, GiftingLogin } from "@/types/gifting";
 
@@ -17,15 +15,13 @@ const MAX_BYTES = 2 * 1024 * 1024;
 
 type Saved = (data: GiftingClient) => void;
 
-/** Logo, legal name, GSTIN, email domain, and switching the client on or off. Mount only while open. */
+/** Logo, and switching the client on or off. Mount only while open. */
 export function ClientDetailsSheet({ companyId, client, onClose, onSaved }: { companyId: string; client: GiftingClient; onClose: () => void; onSaved: Saved }) {
-  const [form, setForm] = useState({ legalName: client.legalName ?? "", gstin: client.gstin ?? "", emailDomain: client.emailDomain ?? "" });
-  const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [confirmOff, setConfirmOff] = useState(false);
+  const [over, setOver] = useState(false); // a picture is being dragged over the logo box
   const inactive = client.status === "DEACTIVATED";
   const base = `/gifting-clients/${companyId}`;
-  const set = (patch: Partial<typeof form>) => { setForm((c) => ({ ...c, ...patch })); setErrors({}); };
 
   async function run(what: string, done: string, call: () => Promise<{ data: GiftingClient }>, close = false) {
     setBusy(what);
@@ -35,8 +31,6 @@ export function ClientDetailsSheet({ companyId, client, onClose, onSaved }: { co
       toast.success(done);
       if (close) onClose();
     } catch (e) {
-      const found = fieldErrors(e);
-      if (Object.keys(found).length) setErrors(found);
       toast.error(errorMessage(e), { duration: 8000 });
     } finally {
       setBusy("");
@@ -44,41 +38,40 @@ export function ClientDetailsSheet({ companyId, client, onClose, onSaved }: { co
   }
 
   function upload(file: File | undefined) {
-    if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return toast.error("Use a PNG, JPEG or WebP picture.");
+    if (!file || busy || inactive) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return toast.error("Use a PNG, JPG or WebP picture.");
     if (file.size > MAX_BYTES) return toast.error("The logo must be 2 MB or smaller.");
     const body = new FormData();
     body.append("file", file);
     void run("logo", "Logo saved", () => apiClient.put<GiftingClient>(`${base}/logo`, body));
   }
 
-  function save() {
-    const gstin = form.gstin.trim();
-    if (gstin && !/^[A-Za-z0-9]{15}$/.test(gstin)) return setErrors({ gstin: "A GSTIN has 15 letters and digits." });
-    void run("details", "Client details saved", () => apiClient.patch<GiftingClient>(base, form), true);
-  }
-
   return (
     <Sheet open title="Client details" subtitle="Saved in Gifting OS" icon={Building2} onClose={onClose}>
       <div className="space-y-4">
-        <div className="flex items-center gap-4">
-          <Avatar src={client.logoUrl} name={client.name} size="xl" square className={client.logoUrl ? "bg-white object-contain ring-1 ring-slate-200" : undefined} />
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap gap-2">
-              <label className="pressable inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-300/80 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                <ImagePlus className="h-4 w-4" />{busy === "logo" ? "Saving…" : client.logoUrl ? "Change logo" : "Upload logo"}
-                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={!!busy || inactive} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
-              </label>
-              {client.logoUrl && <Button variant="ghost" disabled={!!busy || inactive} onClick={() => void run("logo", "Logo removed", () => apiClient.delete<GiftingClient>(`${base}/logo`))}><Trash2 className="h-4 w-4" />Remove</Button>}
-            </div>
-            <p className="text-xs text-slate-500">PNG, JPEG or WebP, up to 2 MB.</p>
-          </div>
+        {/* The same logo box as Gifting OS: click it or drop a picture on it */}
+        <div className="relative">
+          <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+            onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files?.[0]); }}
+            className={`flex min-h-[6rem] w-full items-center justify-center gap-4 rounded-2xl border-2 border-dashed px-4 py-4 transition focus-within:border-brand ${over ? "border-brand bg-brand/5" : "border-slate-200 bg-slate-50/60"} ${inactive ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-brand/40 hover:bg-brand/5"}`}>
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose a logo" disabled={!!busy || inactive} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
+            {busy === "logo" ? <Loader2 className="h-8 w-8 shrink-0 animate-spin text-brand" />
+              // eslint-disable-next-line @next/next/no-img-element -- the client's saved logo
+              : client.logoUrl ? <img src={client.logoUrl} alt={`${client.name} logo`} className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-contain" />
+              : <UploadCloud className="h-9 w-9 shrink-0 text-brand" strokeWidth={1.75} />}
+            <span>
+              <span className="block text-sm font-semibold text-slate-900">{busy === "logo" ? "Saving…" : client.logoUrl ? "Change logo" : "Upload logo"}</span>
+              <span className="block text-xs text-slate-500">PNG, JPG or WebP • Max 2MB</span>
+            </span>
+          </label>
+          {client.logoUrl && !inactive && (
+            <button type="button" aria-label="Remove logo" title="Remove logo" disabled={!!busy} onClick={() => void run("logo", "Logo removed", () => apiClient.delete<GiftingClient>(`${base}/logo`))}
+              className="pressable absolute right-2 top-2 rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
         </div>
-        <InputField label="Legal name (optional)" maxLength={200} value={form.legalName} error={errors.legalName} onChange={(e) => set({ legalName: e.target.value })} />
-        <InputField label="GSTIN (optional)" maxLength={15} value={form.gstin} error={errors.gstin} onChange={(e) => set({ gstin: e.target.value.toUpperCase() })} />
-        <InputField label="Email domain (optional)" maxLength={253} placeholder="e.g. company.com" value={form.emailDomain} error={errors.emailDomain} onChange={(e) => set({ emailDomain: e.target.value })} />
         {inactive && <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">This client is switched off in Gifting OS. Switch it on to change its details.</p>}
-        <Button className="w-full" loading={busy === "details"} disabled={inactive} onClick={save}>Save details</Button>
 
         <div className="border-t border-slate-200 pt-4">
           {confirmOff ? (
