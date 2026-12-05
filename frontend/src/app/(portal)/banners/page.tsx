@@ -1,19 +1,18 @@
 "use client";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BannerCard } from "@/components/banners/banner-card";
 import { BannerSheet } from "@/components/banners/banner-sheet";
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/ui/delete-dialog";
 import { PageHeader } from "@/components/ui/page-header";
-import { TableSkeleton } from "@/components/ui/skeleton";
+import { PAGE_SIZE } from "@/components/ui/pagination";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StateView } from "@/components/ui/state-view";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip } from "@/components/ui/tooltip";
 import { useApi } from "@/hooks/use-api";
 import { formatDate, todayIso } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { apiClient, errorMessage } from "@/services/api-client";
 import { useAppSelector } from "@/store/hooks";
 import type { Banner } from "@/types/people";
@@ -79,68 +78,23 @@ export default function BannersPage() {
           : "Wide pictures shown at the top of the Gifting OS dashboard, for every client or chosen ones. Add, order, schedule or switch them off."}
         actions={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add banner</Button>} />
 
-      {list.loading && !list.data && <TableSkeleton columns={6} rows={5} avatar={false} />}
+      {list.loading && !list.data && (
+        <div className="grid gap-4 xl:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}</div>
+      )}
       {list.error && !list.data && <StateView kind="error" message={list.error} onRetry={reload} />}
       {list.data && list.data.length === 0 && (
         <StateView kind="empty" title="No banners yet" message="Upload a banner picture to show it on the Gifting OS dashboard." action={<Button onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add banner</Button>} />
       )}
       {list.data && list.data.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
-          <Table className="min-w-[60rem]">
-            <TableHeader className="bg-slate-50/80">
-              <TableRow>
-                <TableHead className="pl-4">Banner</TableHead>
-                <TableHead>Clients</TableHead>
-                <TableHead className="text-right">Order</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="pr-4 text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paged.rows.map((b) => {
-                const s = state(b);
-                return (
-                  <TableRow key={b.id}>
-                    <TableCell className="py-3 pl-4">
-                      <div className="space-y-1">
-                        {b.imageUrl
-                          // eslint-disable-next-line @next/next/no-img-element -- a signed storage link
-                          ? <img src={b.imageUrl} alt={b.title || "Banner"} className="h-9 w-auto max-w-[22rem] rounded border border-slate-200" />
-                          : <span className="text-xs text-slate-400">Picture unavailable</span>}
-                        {b.title && <div className="truncate text-xs text-slate-500">{b.title}</div>}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-slate-700">
-                      {!b.clients?.length ? <span className="whitespace-nowrap rounded-full bg-brand-soft px-2 py-0.5 text-[12px] font-semibold text-brand">All clients</span>
-                        : <span className="block max-w-[14rem] truncate" title={b.clients.map((c) => c.name).join(", ")}>{b.clients[0].name}{b.clients.length > 1 ? ` +${b.clients.length - 1} more` : ""}</span>}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{b.sortOrder}</TableCell>
-                    <TableCell className="whitespace-nowrap text-xs text-slate-600">
-                      {b.startsOn || b.endsOn ? `${b.startsOn ? formatDate(b.startsOn) : "Now"} – ${b.endsOn ? formatDate(b.endsOn) : "no end"}` : "Always"}
-                    </TableCell>
-                    <TableCell><span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold", s.tone)}>{s.label}</span></TableCell>
-                    <TableCell className="pr-4">
-                      <div className="flex items-center justify-end gap-1">
-                        <Tooltip label={b.isActive ? "Switch off" : "Switch on"}>
-                          <button type="button" role="switch" aria-checked={b.isActive} aria-label={b.isActive ? "Switch off" : "Switch on"} disabled={busy === b.id} onClick={() => void toggle(b)}
-                            className={cn("relative h-5 w-9 rounded-full transition-colors disabled:opacity-50", b.isActive ? "bg-brand" : "bg-slate-300")}>
-                            <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all", b.isActive ? "left-[1.125rem]" : "left-0.5")} />
-                          </button>
-                        </Tooltip>
-                        <Tooltip label="Edit"><button type="button" aria-label="Edit" onClick={() => setEditing(b)} className="pressable rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"><Pencil className="h-4 w-4" /></button></Tooltip>
-                        <Tooltip label="Delete" align="end"><button type="button" aria-label="Delete" onClick={() => setRemoving(b)} className="pressable rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button></Tooltip>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+        <ul className="grid gap-4 xl:grid-cols-2">
+          {paged.rows.map((b) => (
+            <BannerCard key={b.id} banner={b} status={state(b)} busy={busy === b.id}
+              onToggle={() => void toggle(b)} onEdit={() => setEditing(b)} onDelete={() => setRemoving(b)} />
+          ))}
+        </ul>
       )}
 
-      {paged.footer}
+      {(list.data?.length ?? 0) >= PAGE_SIZE && paged.footer} {/* one page of banners needs no pagination */}
 
       <BannerSheet open={adding || !!editing} banner={editing} onClose={() => { setAdding(false); setEditing(null); }} onSaved={reload} />
       <DeleteDialog open={!!removing} title="Delete this banner?" message="It disappears from the Gifting OS dashboard and its picture is removed." loading={busy === removing?.id}

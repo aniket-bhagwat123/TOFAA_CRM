@@ -1,12 +1,13 @@
 "use client";
 /** The client's Gifting OS details and logins, changed from the CRM. Everything is saved in Gifting OS. */
-import { Building2, Loader2, Trash2, UploadCloud, UserCog } from "lucide-react";
+import { Building2, UserCog } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InputField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { Sheet } from "@/components/ui/sheet";
+import { PhotoUpload } from "@/components/ui/upload-dropzone";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { GiftingClient, GiftingLogin } from "@/types/gifting";
 
@@ -19,7 +20,6 @@ type Saved = (data: GiftingClient) => void;
 export function ClientDetailsSheet({ companyId, client, onClose, onSaved }: { companyId: string; client: GiftingClient; onClose: () => void; onSaved: Saved }) {
   const [busy, setBusy] = useState("");
   const [confirmOff, setConfirmOff] = useState(false);
-  const [over, setOver] = useState(false); // a picture is being dragged over the logo box
   const inactive = client.status === "DEACTIVATED";
   const base = `/gifting-clients/${companyId}`;
 
@@ -49,28 +49,9 @@ export function ClientDetailsSheet({ companyId, client, onClose, onSaved }: { co
   return (
     <Sheet open title="Client details" subtitle="Saved in Gifting OS" icon={Building2} onClose={onClose}>
       <div className="space-y-4">
-        {/* The same logo box as Gifting OS: click it or drop a picture on it */}
-        <div className="relative">
-          <label onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-            onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files?.[0]); }}
-            className={`flex min-h-[6rem] w-full items-center justify-center gap-4 rounded-2xl border-2 border-dashed px-4 py-4 transition focus-within:border-brand ${over ? "border-brand bg-brand/5" : "border-slate-200 bg-slate-50/60"} ${inactive ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-brand/40 hover:bg-brand/5"}`}>
-            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Choose a logo" disabled={!!busy || inactive} onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ""; }} />
-            {busy === "logo" ? <Loader2 className="h-8 w-8 shrink-0 animate-spin text-brand" />
-              // eslint-disable-next-line @next/next/no-img-element -- the client's saved logo
-              : client.logoUrl ? <img src={client.logoUrl} alt={`${client.name} logo`} className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-contain" />
-              : <UploadCloud className="h-9 w-9 shrink-0 text-brand" strokeWidth={1.75} />}
-            <span>
-              <span className="block text-sm font-semibold text-slate-900">{busy === "logo" ? "Saving…" : client.logoUrl ? "Change logo" : "Upload logo"}</span>
-              <span className="block text-xs text-slate-500">PNG, JPG or WebP • Max 2MB</span>
-            </span>
-          </label>
-          {client.logoUrl && !inactive && (
-            <button type="button" aria-label="Remove logo" title="Remove logo" disabled={!!busy} onClick={() => void run("logo", "Logo removed", () => apiClient.delete<GiftingClient>(`${base}/logo`))}
-              className="pressable absolute right-2 top-2 rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600">
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <PhotoUpload src={client.logoUrl} name={client.name} shape="logo" accept="image/png,image/jpeg,image/webp" title="Upload logo" label="Choose a logo" hint="PNG, JPEG or WebP, up to 2 MB"
+          disabled={inactive || (!!busy && busy !== "logo")} busy={busy === "logo"} onFile={upload}
+          onRemove={client.logoUrl && !inactive ? () => void run("logo", "Logo removed", () => apiClient.delete<GiftingClient>(`${base}/logo`)) : undefined} />
         {inactive && <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">This client is switched off in Gifting OS. Switch it on to change its details.</p>}
 
         <div className="border-t border-slate-200 pt-4">

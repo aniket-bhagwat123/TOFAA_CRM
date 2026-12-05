@@ -14,6 +14,7 @@ from src.modules.banners import service
 router = APIRouter(tags=["banners"])
 
 Audience = Literal["ALL", "KAM", "ADMIN"]
+Screen = Literal["wide", "mobile", "tablet"]
 
 
 class BannerSettings(CamelModel):
@@ -87,6 +88,23 @@ def update(banner_id: str, body: BannerSettings, user: CurrentUserDep):
 async def set_image(banner_id: str, user: CurrentUserDep, file: UploadFile = File(...)):
     data = await _read(file)
     return ok(await run_in_threadpool(service.set_image, user, banner_id, data), "Picture saved.")
+
+
+@router.post("/admin/banners/{banner_id}/pictures/{screen}", status_code=201)
+async def add_picture(banner_id: str, screen: Screen, user: CurrentUserDep, file: UploadFile = File(...)):
+    data = await _read(file)
+    return ok(await run_in_threadpool(service.set_image, user, banner_id, data, screen, None), "Picture added.")
+
+
+@router.put("/admin/banners/{banner_id}/pictures/{screen}/{index}")
+async def replace_picture(banner_id: str, screen: Screen, index: int, user: CurrentUserDep, file: UploadFile = File(...)):
+    data = await _read(file)
+    return ok(await run_in_threadpool(service.set_image, user, banner_id, data, screen, index), "Picture saved.")
+
+
+@router.delete("/admin/banners/{banner_id}/pictures/{screen}/{index}")
+def remove_picture(banner_id: str, screen: Screen, index: int, user: CurrentUserDep):
+    return ok(service.remove_image(user, banner_id, screen, index), "Picture removed.")
 
 
 @router.delete("/admin/banners/{banner_id}")

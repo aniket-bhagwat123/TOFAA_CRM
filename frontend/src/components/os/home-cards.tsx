@@ -26,7 +26,7 @@ const dayLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString
 
 // --- banner strip -------------------------------------------------------------------------------------------------
 
-type Banner = { id: string; title?: string | null; imageUrl: string };
+type Banner = { id: string; title?: string | null; imageUrls?: (string | null)[] };
 
 /** The banner strip: 2156 × 198 pictures managed on the Banners page, those of the client being viewed. */
 export function BannerStrip({ companyId }: { companyId?: string }) {
@@ -34,7 +34,9 @@ export function BannerStrip({ companyId }: { companyId?: string }) {
   const [broken, setBroken] = useState<Set<string>>(() => new Set());
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const shown = (banners.data ?? []).filter((b) => b.imageUrl && !broken.has(b.id));
+  const shown = (banners.data ?? [])
+    .flatMap((b) => (b.imageUrls ?? []).map((imageUrl, n) => ({ key: `${b.id}-${n}`, title: b.title, imageUrl })))
+    .filter((slide): slide is typeof slide & { imageUrl: string } => !!slide.imageUrl && !broken.has(slide.key));
   const count = shown.length;
   useEffect(() => {
     if (count < 2 || paused) return;
@@ -48,7 +50,7 @@ export function BannerStrip({ companyId }: { companyId?: string }) {
   return (
     <section aria-label="Announcements" aria-roledescription="carousel" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} className="relative overflow-hidden rounded-[10px]">
       {/* eslint-disable-next-line @next/next/no-img-element -- a signed storage link */}
-      <img key={banner.id} src={banner.imageUrl} alt={banner.title ?? ""} width={2156} height={198} className="block h-auto w-full" onError={() => setBroken((c) => new Set(c).add(banner.id))} />
+      <img key={banner.key} src={banner.imageUrl} alt={banner.title ?? ""} width={2156} height={198} className="block h-auto w-full" onError={() => setBroken((c) => new Set(c).add(banner.key))} />
       {count > 1 && (
         <>
           <button type="button" aria-label="Previous banner" onClick={() => go(-1)} className={cn(arrow, "left-2")}><ChevronLeft size={16} /></button>

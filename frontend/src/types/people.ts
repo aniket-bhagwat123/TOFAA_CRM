@@ -59,7 +59,7 @@ export type PeopleGroup = { id: string; companyId: string; accountName?: string 
 
 
 export type Banner = {
-  id: string; audience: "ALL" | "KAM" | "ADMIN"; title?: string | null; imageUrl?: string | null; sortOrder: number; isActive: boolean;
+  id: string; audience: "ALL" | "KAM" | "ADMIN"; title?: string | null; imageUrl?: string | null; mobileImageUrl?: string | null; tabletImageUrl?: string | null; imageUrls?: (string | null)[]; mobileImageUrls?: (string | null)[]; tabletImageUrls?: (string | null)[]; sortOrder: number; isActive: boolean;
   startsOn?: string | null; endsOn?: string | null; live?: boolean; createdAt: string;
   companyIds?: string[]; clients?: { id: string; name: string }[]; // none = every client
 };

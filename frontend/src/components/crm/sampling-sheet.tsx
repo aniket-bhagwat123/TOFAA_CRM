@@ -1,10 +1,11 @@
 "use client";
-import { FileText, Images, Loader2, Mail, MessageCircle, Package, Plus, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { FileText, Images, Loader2, Mail, MessageCircle, Package, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { Sheet } from "@/components/ui/sheet";
+import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { useApi } from "@/hooks/use-api";
 import { fieldErrors } from "@/lib/api-errors";
 import { nextBusinessDayIso } from "@/lib/format";
@@ -257,14 +258,7 @@ type CardProps = {
 /** One item: its name and description, and the sample images / files for it. */
 function ItemCard({ index, item, error, onPatch, onRemove, onUpload }: CardProps) {
   const no = index + 1;
-  const input = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
   const full = item.files.length + item.uploading >= MAX_FILES;
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    if (!full) onUpload(Array.from(e.dataTransfer.files));
-  };
 
   return (
     <div className={cn("space-y-3 rounded-2xl border bg-slate-50/70 p-3 sm:p-4", error ? "border-red-300" : "border-slate-200")}>
@@ -307,22 +301,8 @@ function ItemCard({ index, item, error, onPatch, onRemove, onUpload }: CardProps
         </ul>
       )}
 
-      <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { onUpload(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       {!full && (
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={onDrop}
-          className={cn(
-            "flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3.5 text-xs transition-colors",
-            dragging ? "border-brand bg-brand-soft text-brand" : "border-slate-300 bg-white text-slate-500 hover:border-brand/50",
-          )}
-        >
-          <Upload className="h-4 w-4" aria-hidden="true" />
-          Drag &amp; drop images or files for item {no}, or click to upload (PDF, Word, JPEG, PNG, WebP; 10 MB each)
-        </button>
+        <UploadDropzone multiple accept={ACCEPT} onFiles={onUpload} title={`Upload pictures or files for item ${no}`} hint="PNG, JPEG, WebP, PDF or Word, up to 10 MB each" />
       )}
       {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
     </div>

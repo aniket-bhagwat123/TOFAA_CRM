@@ -1,6 +1,6 @@
 "use client";
 /** One gift request, laid out like Gifting OS's request page, in the CRM's colours. */
-import { ChevronLeft, Gift, Pencil } from "lucide-react";
+import { ArrowLeft, Gift, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState, type ReactNode } from "react";
@@ -57,7 +57,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
   const detail = useApi<GiftRequestDetail>(allowed ? `/gifting-requests/${id}` : null);
   if (!allowed) return null;
   const data = detail.data?.request.id === id ? detail.data : null;
-  const back = <Link href="/gifting-requests" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-brand"><ChevronLeft className="h-4 w-4" />Gift requests</Link>;
+  const back = <Link href="/gifting-requests" className="pressable inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" />Back</Link>;
   if (detail.error && !data) return <><div className="mb-3">{back}</div><StateView kind="error" message={detail.error} onRetry={() => void detail.reload()} /></>;
   if (!data) return <div className="flex justify-center py-20"><Spinner /></div>;
 
@@ -77,8 +77,7 @@ export default function GiftRequestPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-5">
       <PageHeader title="Gift request" />
       <div>
-        {back}
-        <div className="mt-2 flex flex-wrap items-center gap-3"><h2 className="text-2xl font-bold text-slate-900">{r.title}</h2><StatusChip status={r.status} /></div>
+        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 flex-wrap items-center gap-3"><h2 className="text-2xl font-bold text-slate-900">{r.title}</h2><StatusChip status={r.status} /></div>{back}</div>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-slate-500"><span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-bold text-brand">{codeOf(r)}</span>Requested by {r.createdByName ?? "—"}{r.createdByRole === "CLIENT" ? " (EA)" : ""} · {day(r.createdAt)} · For {r.recipientName ?? "—"}{r.accountName ? ` · ${r.accountName}` : ""}</p>
       </div>
 

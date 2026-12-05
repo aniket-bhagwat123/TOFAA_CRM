@@ -1,10 +1,10 @@
 "use client";
-import { ImagePlus, Plus, Trash2 } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { PhotoUpload } from "@/components/ui/upload-dropzone";
 import { ACCEPT_ATTR, prepareImage } from "@/lib/image";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { GiftRequest, GiftRequestDetail } from "@/types/gifting";
@@ -97,8 +97,6 @@ export function ProposalDialog({ requestId, proposal, onClose, onDone }: {
 function Photo({ name, src, label, disabled, onPick, onRemove }: {
   name: string; src?: string; label: string; disabled: boolean; onPick: (file: File, preview: string) => void; onRemove: () => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-
   async function choose(file?: File) {
     if (!file) return;
     try {
@@ -110,15 +108,6 @@ function Photo({ name, src, label, disabled, onPick, onRemove }: {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not use that image."); }
   }
 
-  return (
-    <div className="flex items-center gap-4">
-      <Avatar name={name} src={src ?? null} size="xl" square />
-      <div className="flex flex-wrap items-center gap-2">
-        <input ref={input} type="file" accept={ACCEPT_ATTR} hidden aria-label={label} onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-        <Button type="button" variant="secondary" disabled={disabled} onClick={() => input.current?.click()}><ImagePlus className="h-4 w-4" />{src ? "Change photo" : "Upload photo"}</Button>
-        {src && <Button type="button" variant="ghost" disabled={disabled} className="text-red-600 hover:bg-red-50" onClick={onRemove}><Trash2 className="h-4 w-4" />Remove</Button>}
-        <p className="w-full text-xs text-slate-500">PNG, JPG or WebP. Large pictures are compressed automatically.</p>
-      </div>
-    </div>
-  );
+  return <PhotoUpload src={src} name={name} shape="square" accept={ACCEPT_ATTR} disabled={disabled} title="Upload photo" label={label}
+    hint="PNG, JPEG or WebP. Large pictures are compressed." onFile={(file) => void choose(file)} onRemove={src ? onRemove : undefined} />;
 }

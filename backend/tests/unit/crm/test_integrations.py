@@ -22,7 +22,7 @@ def _fresh_cache():
 @pytest.fixture
 def rows(monkeypatch):
     live = [
-        {"id": "1", "audience": "ALL", "title": "Diwali", "sort_order": 0, "image_path": "banners/a.png", "created_by": "u1"},
+        {"id": "1", "audience": "ALL", "title": "Diwali", "sort_order": 0, "image_path": "banners/a.png", "mobile_image_path": "banners/b.png", "created_by": "u1"},
         {"id": "2", "audience": "KAM", "title": "KAM only", "sort_order": 1, "image_path": "banners/b.png"},
         {"id": "3", "audience": "ADMIN", "title": "Admin only", "sort_order": 2, "image_path": "banners/c.png"},
         {"id": "4", "audience": "ALL", "title": "No picture link", "sort_order": 3, "image_path": "banners/gone.png"},
@@ -46,7 +46,7 @@ def test_key_must_be_configured_long_enough_and_match():
 def test_shared_list_has_every_live_banner_and_only_display_fields(rows):
     shared = banners.shared_live()
     assert [b["id"] for b in shared] == ["1", "2", "3"]  # banners are only for Gifting OS now; one without a link is skipped
-    assert shared[0] == {"id": "1", "title": "Diwali", "sort_order": 0, "image_url": "https://x.supabase.co/a?token=t"}
+    assert shared[0] == {"id": "1", "title": "Diwali", "sort_order": 0, "image_url": "https://x.supabase.co/a?token=t", "mobile_image_url": "https://x.supabase.co/b?token=t", "tablet_image_url": None}
 
 
 def test_a_clients_dashboard_gets_its_own_banners_and_everyones(rows, monkeypatch):
@@ -74,4 +74,4 @@ def test_endpoint_answers_with_the_right_key(rows, monkeypatch):
     res = TestClient(app).get(URL, headers={"X-API-Key": KEY})
     assert res.status_code == 200
     assert res.headers["cache-control"] == "no-store"
-    assert res.json()["data"][0] == {"id": "1", "title": "Diwali", "sortOrder": 0, "imageUrl": "https://x.supabase.co/a?token=t"}
+    assert res.json()["data"][0] == {"id": "1", "title": "Diwali", "sortOrder": 0, "imageUrl": "https://x.supabase.co/a?token=t", "mobileImageUrl": "https://x.supabase.co/b?token=t", "tabletImageUrl": None}

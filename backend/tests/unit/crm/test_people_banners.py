@@ -52,6 +52,100 @@ def test_banner_picture_is_exactly_the_cropped_size():
         banners.check_picture(b"")
 
 
+def test_phone_and_tablet_pictures_have_their_own_exact_sizes():
+    assert banners.check_picture(png(1080, 540), "mobile") == ("image/png", "png")
+    assert banners.check_picture(png(1536, 512), "tablet") == ("image/png", "png")
+    for screen in ("mobile", "tablet"):
+        with pytest.raises(AppError, match="must be"):
+            banners.check_picture(png(2156, 198), screen)
+
+
+def test_deleting_a_banner_removes_all_its_pictures(monkeypatch):
+    from unittest.mock import MagicMock
+
+    removed = []
+    row = {"id": "b", "image_path": "banners/w.png", "mobile_image_path": "banners/m.png", "tablet_image_path": "banners/t.png"}
+    monkeypatch.setattr(banners, "_select", lambda narrow: [row])
+    monkeypatch.setattr(banners, "get_service_client", MagicMock())
+    monkeypatch.setattr(banners, "delete_image", lambda _bucket, path: removed.append(path))
+    monkeypatch.setattr(banners, "write_audit", lambda *a: None)
+    banners.delete(ADMIN, "b")
+    assert removed == ["banners/w.png", "banners/m.png", "banners/t.png"]
+
+
+def _stored(monkeypatch, row):
+    """A banner row in a pretend database: returns the changes written and the files deleted."""
+    from unittest.mock import MagicMock
+
+    written, removed = [], []
+    client = MagicMock()
+
+    def update(changes):
+        written.append(changes)
+        query = MagicMock()
+        query.eq.return_value.execute.return_value.data = [{**row, **changes}]
+        return query
+
+    client.return_value.table.return_value.update.side_effect = update
+    monkeypatch.setattr(banners, "_select", lambda narrow: [row])
+    monkeypatch.setattr(banners, "get_service_client", client)
+    monkeypatch.setattr(banners, "delete_image", lambda _bucket, path: removed.append(path) if path else None)
+    monkeypatch.setattr(banners, "_store", lambda data, screen="wide": "banners/new.png")
+    monkeypatch.setattr(banners, "signed_urls", lambda _bucket, found: {p: p for p in found})
+    monkeypatch.setattr(banners, "write_audit", lambda *a: None)
+    return written, removed
+
+
+def test_the_last_website_picture_cannot_be_removed(monkeypatch):
+    _stored(monkeypatch, {"id": "b", "image_path": "banners/w.png"})
+    with pytest.raises(AppError, match="needs a website picture"):
+        banners.remove_image(ADMIN, "b", "wide", 0)
+
+
+def test_pictures_are_added_after_the_others_up_to_three(monkeypatch):
+    written, _ = _stored(monkeypatch, {"id": "b", "image_path": "banners/w.png", "mobile_image_path": "banners/m1.png"})
+    saved = banners.set_image(ADMIN, "b", b"x", "mobile", None)
+    assert written == [{"mobile_image_path": "banners/m1.png", "more_mobile_image_paths": ["banners/new.png"]}]
+    assert saved["mobile_image_urls"] == ["banners/m1.png", "banners/new.png"]
+    _stored(monkeypatch, {"id": "b", "image_path": "a", "more_image_paths": ["b", "c"]})
+    with pytest.raises(AppError, match="at most 3"):
+        banners.set_image(ADMIN, "b", b"x", "wide", None)
+
+
+def test_removing_the_first_picture_moves_the_next_one_up(monkeypatch):
+    written, removed = _stored(monkeypatch, {"id": "b", "image_path": "a", "more_image_paths": ["b", "c"]})
+    banners.remove_image(ADMIN, "b", "wide", 0)
+    assert written == [{"image_path": "b", "more_image_paths": ["c"]}]
+    assert removed == ["a"]
+    with pytest.raises(NotFoundError):
+        banners.remove_image(ADMIN, "b", "wide", 3)
+
+
+def test_a_banner_is_sent_as_one_slide_per_picture():
+    row = {"id": "7", "title": "T", "sort_order": 1, "image_urls": ["w1", "w2", "w3"], "mobile_image_urls": ["m1", "m2"], "tablet_image_urls": []}
+    found = banners.slides(row)
+    assert [s["id"] for s in found] == ["7", "7-2", "7-3"]
+    assert [(s["image_url"], s["mobile_image_url"], s["tablet_image_url"]) for s in found] == [("w1", "m1", None), ("w2", "m2", None), ("w3", "m1", None)]
+    assert banners.slides({"id": "8", "image_urls": [None]}) == []
+
+
+def test_banners_still_load_before_the_small_screens_migration(monkeypatch):
+    from unittest.mock import MagicMock
+
+    def narrow(query):
+        result = MagicMock()
+        if "mobile_image_path" in query:
+            result.execute.side_effect = Exception("42703 column dashboard_banners.mobile_image_path does not exist")
+        else:
+            result.execute.return_value.data = [{"id": "b", "company_ids": ["c-1"]}]
+        return result
+
+    client = MagicMock()
+    client.return_value.table.return_value.select.side_effect = lambda columns: columns
+    monkeypatch.setattr(banners, "get_service_client", client)
+    assert banners._select(narrow) == [{"id": "b", "company_ids": ["c-1"]}]
+
+
 def test_banner_is_shown_to_all_or_only_to_chosen_clients():
     assert banners.shown_to({"company_ids": []}, {"c-1"}) and banners.shown_to({}, set())
     assert banners.shown_to({"company_ids": ["c-1", "c-2"]}, {"c-2"})

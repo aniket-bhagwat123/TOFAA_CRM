@@ -3,7 +3,7 @@
 import { Boxes, ImageIcon, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useState, type DragEvent } from "react";
 import { MAX_PACKAGE_PHOTOS, MAX_PHOTO_BYTES, OUTLINE_BTN, PHOTO_TYPES } from "@/components/crm/quotation-sheet";
-import { FileButton } from "@/components/ui/file-button";
+import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { InputField } from "@/components/ui/input-field";
 import { cn } from "@/lib/utils";
 import type { HandoverItem } from "@/types/orders";
@@ -84,8 +84,9 @@ function ItemRow({ no, item, nameError, qtyError, urls, uploading, canRemove, on
   const [dragging, setDragging] = useState(false);
   const full = item.photos.length + uploading >= MAX_PACKAGE_PHOTOS;
   const drop = (e: DragEvent) => {
-    e.preventDefault();
     setDragging(false);
+    if (e.defaultPrevented) return; // dropped on the upload area, which has already taken the files
+    e.preventDefault();
     if (!full) onPhotos(Array.from(e.dataTransfer.files));
   };
   return (
@@ -119,7 +120,9 @@ function ItemRow({ no, item, nameError, qtyError, urls, uploading, canRemove, on
           <InputField hideLabel label={`Item ${no} product ID`} placeholder="Product ID (optional)" maxLength={200} value={item.productId ?? ""} className={CELL}
             onChange={(e) => onChange(() => ({ productId: e.target.value }))} />
         </div>
-        <FileButton className="ml-auto" accept={PHOTO_TYPES.join(",")} multiple disabled={full} onFiles={onPhotos}>Upload photos</FileButton>
+      </div>
+      <div className="pl-7">
+        <UploadDropzone compact multiple accept={PHOTO_TYPES.join(",")} disabled={full} onFiles={onPhotos} title="Upload photos" label={`Photos of item ${no}`} hint={`PNG, JPEG or WebP, up to ${MAX_PHOTO_BYTES / 1024 / 1024} MB each`} />
       </div>
 
       {(item.photos.length > 0 || uploading > 0) ? (
@@ -142,7 +145,7 @@ function ItemRow({ no, item, nameError, qtyError, urls, uploading, canRemove, on
             <li key={`up-${n}`} className="flex aspect-square items-center justify-center rounded-lg border border-slate-200 text-slate-400"><Loader2 className="h-4 w-4 animate-spin" aria-label="Uploading" /></li>
           ))}
         </ul>
-      ) : <p className="pl-7 text-xs text-slate-400">No photos. Upload, or drag images onto this item ({MAX_PACKAGE_PHOTOS} at most, {MAX_PHOTO_BYTES / 1024 / 1024} MB each).</p>}
+      ) : <p className="pl-7 text-xs text-slate-400">No photos yet ({MAX_PACKAGE_PHOTOS} at most).</p>}
     </li>
   );
 }

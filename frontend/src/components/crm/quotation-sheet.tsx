@@ -1,12 +1,12 @@
 "use client";
-import { Box, Boxes, FileText, ImageIcon, Layers, Loader2, Plus, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { Box, Boxes, FileText, ImageIcon, Layers, Loader2, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { FileButton } from "@/components/ui/file-button";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { Sheet } from "@/components/ui/sheet";
+import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { useApi } from "@/hooks/use-api";
 import { fieldErrors } from "@/lib/api-errors";
 import { inr, quoteTotals } from "@/lib/money";
@@ -289,8 +289,8 @@ function ItemKitFields({ label, item, uploading, onChange, onPhotos }: { label: 
           <InputField hideLabel label={`${label} quantity per kit`} title="Quantity per kit (1 if empty)" placeholder="Per kit" type="number" integer value={item.quantityPerKit ?? ""} onChange={(e) => onChange({ quantityPerKit: e.target.value })} className={CELL} />
         </div>
         <label className="flex items-center gap-1.5 text-xs text-slate-700"><input type="checkbox" checked={!!item.isPackaging} onChange={(e) => onChange({ isPackaging: e.target.checked })} />Packaging (box, sleeve, insert)</label>
-        <FileButton className="ml-auto" accept={PHOTO_TYPES.join(",")} multiple disabled={photos.length + uploading >= MAX_PHOTOS} onFiles={onPhotos}>Item photos</FileButton>
       </div>
+      <UploadDropzone compact multiple accept={PHOTO_TYPES.join(",")} disabled={photos.length + uploading >= MAX_PHOTOS} onFiles={onPhotos} title="Upload item photos" label={`${label} photos`} hint="PNG, JPEG or WebP, up to 5 MB each" />
       {(photos.length > 0 || uploading > 0) && (
         <ul className="grid grid-cols-4 gap-2 sm:grid-cols-8">
           {photos.map((ph, n) => (
@@ -312,18 +312,11 @@ function ItemKitFields({ label, item, uploading, onChange, onPhotos }: { label: 
 /** One client requirement: name, rate x quantity, the items inside it and its mockup photos. */
 export function PackageCard({ index, pkg, error, canRemove, itemsRequired, onPatch, onRemove, onUpload, kit }: CardProps) {
   const no = index + 1;
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
   const subtotal = (Number(pkg.quantity) || 0) * (Number(pkg.unitPrice) || 0);
   const full = pkg.photos.length + pkg.uploading >= MAX_PHOTOS;
 
   const setItem = (i: number, patch: Partial<ItemDraft>) => onPatch((p) => withItems(p.items.map((x, n) => (n === i ? { ...x, ...patch } : x))));
   const byItem = pricedByItem(pkg.items);
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    if (!full) onUpload(Array.from(e.dataTransfer.files));
-  };
 
   return (
     <div className={cn("space-y-4 rounded-2xl border bg-slate-50/70 p-3 sm:p-4", error ? "border-red-300" : "border-slate-200")}>
@@ -401,17 +394,6 @@ export function PackageCard({ index, pkg, error, canRemove, itemsRequired, onPat
           <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
             <Box className="h-4 w-4 text-slate-500" aria-hidden="true" /> Mockup photos for requirement {no} (optional) ({pkg.photos.length})
           </h4>
-          <button type="button" className={OUTLINE_BTN} disabled={full} onClick={() => fileInput.current?.click()}>
-            <Upload className="h-3.5 w-3.5" /> Upload photos
-          </button>
-          <input
-            ref={fileInput}
-            type="file"
-            accept={PHOTO_TYPES.join(",")}
-            multiple
-            className="hidden"
-            onChange={(e) => { onUpload(Array.from(e.target.files ?? [])); e.target.value = ""; }}
-          />
         </div>
 
         {(pkg.photos.length > 0 || pkg.uploading > 0) && (
@@ -438,20 +420,7 @@ export function PackageCard({ index, pkg, error, canRemove, itemsRequired, onPat
         )}
 
         {!full && (
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className={cn(
-              "flex w-full items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-4 text-xs transition-colors",
-              dragging ? "border-brand bg-brand-soft text-brand" : "border-slate-300 bg-white text-slate-500 hover:border-brand/50",
-            )}
-          >
-            <ImageIcon className="h-4 w-4" aria-hidden="true" />
-            Drag &amp; drop reference photos for requirement {no}, or click to upload
-          </button>
+          <UploadDropzone multiple accept={PHOTO_TYPES.join(",")} onFiles={onUpload} title="Upload photos" label={`Reference photos for requirement ${no}`} hint="PNG, JPEG or WebP, up to 5 MB each" />
         )}
       </div>
 

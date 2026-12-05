@@ -1,6 +1,6 @@
 "use client";
 /** The four steps of the Add / Edit Recipient panel: the structure of Gifting OS's, in the CRM's colours. */
-import { AlertTriangle, ChevronDown, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Pencil, Plus, Trash2, X } from "lucide-react";
 import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/ui/avatar";
@@ -9,6 +9,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { SelectField } from "@/components/ui/select-field";
+import { PhotoUpload } from "@/components/ui/upload-dropzone";
 import { formatDate, todayIso } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Duplicate } from "@/types/people";
@@ -27,26 +28,14 @@ const day = (iso: string) => `${formatDate(iso)} ${iso.slice(0, 4)}`;
 
 // --------------------------------------------------------------------------------------------- step 1: details
 function PhotoPicker({ name, src, onPick }: { name: string; src: string | null; onPick: (file: File | null) => void }) {
-  const input = useRef<HTMLInputElement>(null);
   const choose = (file?: File) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) return void toast.error("Choose a PNG, JPG or WebP image.");
     if (file.size > 2 * 1024 * 1024) return void toast.error("That image is over 2 MB. Choose a smaller one.");
     onPick(file);
   };
-  return (
-    <div className="flex items-center gap-4">
-      <Avatar name={name} src={src} size="md" />
-      <div>
-        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" tabIndex={-1} aria-label="Upload a profile photo" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ""; }} />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="secondary" className={SMALL} onClick={() => input.current?.click()}><ImagePlus className="h-4 w-4" />{src ? "Change photo" : "Upload photo"}</Button>
-          {src && <Button type="button" variant="ghost" className={cn(SMALL, "text-red-600 hover:bg-red-50")} onClick={() => onPick(null)}><Trash2 className="h-3.5 w-3.5" />Remove</Button>}
-        </div>
-        <p className="mt-1.5 text-xs text-slate-500">PNG, JPG or WebP, up to 2 MB.</p>
-      </div>
-    </div>
-  );
+  return <PhotoUpload src={src} name={name} accept="image/png,image/jpeg,image/webp" title="Upload photo" label="Upload a profile photo" hint="PNG, JPEG or WebP, up to 2 MB"
+    onFile={choose} onRemove={src ? () => onPick(null) : undefined} />;
 }
 
 /** "Add to the group": pick from the client's groups, or type a new name to create the group when saving. */

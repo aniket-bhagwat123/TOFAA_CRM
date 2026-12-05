@@ -8,7 +8,7 @@ import { blankHandoverItem, HandoverKit } from "@/components/orders/handover-kit
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
-import { FileButton } from "@/components/ui/file-button";
+import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { InputField, TextareaField } from "@/components/ui/input-field";
 import { SelectField } from "@/components/ui/select-field";
 import { todayIso } from "@/lib/format";
@@ -114,7 +114,7 @@ export function HandoverForm({ handover, busy, onCancel, onSubmit }: Props) {
   }
 
   const pick = (key: string, label: string, done: (f: HandoverFile) => void, many = true): ReactNode => (
-    <FileButton accept={FILE_TYPES} multiple={many} busy={uploading === key} disabled={!!uploading} onFiles={(files) => void upload(key, files, done)}>{label}</FileButton>
+    <UploadDropzone compact accept={FILE_TYPES} multiple={many} busy={uploading === key} disabled={!!uploading} title={label} hint="PNG, JPEG, WebP, PDF or Word" onFiles={(files) => void upload(key, files, done)} />
   );
   const chip = (f: HandoverFile, remove: () => void) => (
     <li key={f.path} className="flex items-center gap-2 text-sm text-slate-700">
@@ -127,7 +127,7 @@ export function HandoverForm({ handover, busy, onCancel, onSubmit }: Props) {
     <div className="space-y-1.5">
       <span className="block text-sm font-medium text-slate-700">{label}</span>
       <ul className="space-y-1">{form[key].map((f) => chip(f, () => set({ [key]: form[key].filter((x) => x.path !== f.path) })))}</ul>
-      {pick(key, "Upload files", (f) => setForm((all) => ({ ...all, [key]: [...all[key], f] })))}
+      {pick(key, `Upload ${label.toLowerCase()}`, (f) => setForm((all) => ({ ...all, [key]: [...all[key], f] })))}
     </div>
   );
 
