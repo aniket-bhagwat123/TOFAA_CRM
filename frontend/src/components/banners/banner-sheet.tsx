@@ -1,13 +1,16 @@
 "use client";
-import { CalendarClock, ImagePlus, Images, Info, Monitor, Smartphone, Tablet, Users, type LucideIcon } from "lucide-react";
+import { CalendarClock, ImagePlus, Images, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { BannerCrop } from "@/components/banners/banner-crop";
 import { BannerClients } from "@/components/banners/banner-clients";
 import { BannerPicture, type ShownPicture } from "@/components/banners/banner-picture";
+import { ScreenTabs } from "@/components/banners/screen-tabs";
+import { holding, takenClients, until as lasts } from "@/components/banners/taken-clients";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { InputField } from "@/components/ui/input-field";
+import { useApi } from "@/hooks/use-api";
 import { Sheet } from "@/components/ui/sheet";
 import { fieldErrors } from "@/lib/api-errors";
 import type { BannerScreen } from "@/lib/banner-crop";
@@ -16,18 +19,19 @@ import { apiClient, errorMessage } from "@/services/api-client";
 import type { Banner } from "@/types/people";
 
 const MAX_INPUT_BYTES = 15 * 1024 * 1024; // the cropped picture that is uploaded is far smaller
-const PICTURES: { screen: BannerScreen; title: string; description: string; icon: LucideIcon }[] = [
-  { screen: "wide", title: "Website (desktop)", description: "Full-width banner on laptop and desktop screens.", icon: Monitor },
-  { screen: "tablet", title: "Tablet", description: "Without it, tablets show the website picture.", icon: Tablet },
-  { screen: "mobile", title: "Mobile phone", description: "Without it, phones show the tablet or website picture.", icon: Smartphone },
+const PICTURES: { screen: BannerScreen; title: string }[] = [
+  { screen: "wide", title: "Website (desktop)" },
+  { screen: "tablet", title: "Tablet" },
+  { screen: "mobile", title: "Mobile phone" },
 ];
 
 /** A numbered part of the form with its icon and heading. */
-function Section({ step, icon: Icon, title, children }: { step: number; icon: LucideIcon; title: string; children: ReactNode }) {
+function Section({ step, icon: Icon, title, note, children }: { step: number; icon: LucideIcon; title: string; note?: string; children: ReactNode }) {
   return (
     <section className="space-y-3 border-t border-slate-100 pt-4 first:border-0 first:pt-0">
-      <h3 className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-slate-700">
+      <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-bold uppercase tracking-wide text-slate-700">
         <Icon className="h-4 w-4 text-brand" aria-hidden="true" />{step}. {title}
+        {note && <span className="text-xs font-normal normal-case tracking-normal text-slate-500">({note})</span>}
       </h3>
       {children}
     </section>
@@ -47,7 +51,7 @@ const draftsOf = (banner: Banner | null): Drafts => ({ wide: savedItems(banner?.
 const kept = (items: Item[]) => items.filter((item) => !item.removed);
 const forget = (item?: Item) => { if (item?.preview) URL.revokeObjectURL(item.preview); };
 
-type Props = { open: boolean; banner: Banner | null; onClose: () => void; onSaved: () => void };
+type Props = { open: boolean; banner: Banner | null; banners: Banner[]; onClose: () => void; onSaved: () => void };
 
 function send(method: "post" | "put", url: string, file: File) {
   const form = new FormData();
@@ -73,10 +77,11 @@ async function savePictures(id: string, screen: BannerScreen, items: Item[]) {
 
 /** Add or edit a banner for the Gifting OS dashboard: its pictures (cropped here), which clients see it, title (alt text),
  * order, on/off, and an optional show-from / until window. */
-export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
+export function BannerSheet({ open, banner, banners, onClose, onSaved }: Props) {
   const isAdmin = useAppSelector((s) => s.auth.session?.profile.role) === "admin"; // only an admin posts to every client
   const [drafts, setDrafts] = useState<Drafts>(() => draftsOf(null));
   const [cropping, setCropping] = useState<Cropping | null>(null);
+  const [tab, setTab] = useState<BannerScreen>("wide");
   const [everyone, setEveryone] = useState(true);
   const [clients, setClients] = useState<string[]>([]);
   const [title, setTitle] = useState("");
@@ -87,14 +92,22 @@ export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
+  // A client has one banner at a time (it holds several pictures), so those covered by another are not offered again.
+  const others = holding(banners, banner?.id);
+  const forAll = others.find((b) => !b.companyIds?.length);
+  const taken = takenClients(others);
+  const accounts = useApi<{ id: string }[]>(open ? "/gifting-planning/accounts" : null);
+  if (forAll) for (const account of accounts.data ?? []) taken.set(account.id, forAll);
+  const full = !banner && (!!forAll || (!!accounts.data?.length && accounts.data.every((a) => taken.has(a.id))));
+
   useEffect(() => {
     if (!open) return;
     setDrafts((d) => { Object.values(d).flat().forEach(forget); return draftsOf(banner); });
-    setErrors({}); setCropping(null);
-    setEveryone(isAdmin && !banner?.companyIds?.length); setClients(banner?.companyIds ?? []);
+    setErrors({}); setCropping(null); setTab("wide");
+    setEveryone(isAdmin && (banner ? !banner.companyIds?.length : !holding(banners).length)); setClients(banner?.companyIds ?? []);
     setTitle(banner?.title ?? ""); setOrder(String(banner?.sortOrder ?? 0));
     setActive(banner?.isActive ?? true); setFrom(banner?.startsOn ?? ""); setUntil(banner?.endsOn ?? "");
-  }, [open, banner, isAdmin]);
+  }, [open, banner, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps -- a reloaded list must not reset the form
 
   const clearError = (screen: BannerScreen) => setErrors((x) => ({ ...x, [screen]: "" }));
   const update = (screen: BannerScreen, change: (items: Item[]) => Item[]) => setDrafts((d) => ({ ...d, [screen]: change(d[screen]) }));
@@ -134,6 +147,7 @@ export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
     const n = Number(order);
     if (!Number.isInteger(n) || n < 0 || n > 9999) e.sortOrder = "Use a whole number from 0 to 9999.";
     if (from && until && until < from) e.endsOn = "The end date is before the start date.";
+    if (e.wide) setTab("wide"); // its message must be in view
     if (Object.keys(e).length) return setErrors(e);
     setBusy(true);
     try {
@@ -178,16 +192,34 @@ export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
   return (
     <>
     <Sheet open={open} title={banner ? "Edit banner" : "Add banner"} subtitle="Shown at the top of the Gifting OS dashboard" icon={ImagePlus} tone="violet" onClose={onClose} width="lg">
+      {full ? (
+        <div className="space-y-4 text-sm">
+          <div role="status" className="rounded-2xl bg-amber-50 px-4 py-4 text-center text-amber-900">
+            <CalendarClock className="mx-auto h-7 w-7" aria-hidden="true" />
+            <p className="mt-2 font-semibold">No client is available for a new banner</p>
+            <p className="mt-1 text-xs">{forAll ? "A banner for all clients is already set." : "Every client already has a banner."} To make room, edit, switch off or delete one.</p>
+          </div>
+          <ul className="divide-y divide-slate-200/70 rounded-2xl bg-slate-50">
+            {others.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold text-slate-900">{b.title || "Untitled banner"}</span>
+                  <span className="block truncate text-xs text-slate-500">{b.companyIds?.length ? (b.clients ?? []).map((c) => c.name).join(", ") : "All clients"}</span>
+                </span>
+                <span className="shrink-0 text-xs font-semibold text-slate-600">{b.endsOn ? `Ends ${lasts(b).replace("until ", "")}` : "No end date"}</span>
+              </li>
+            ))}
+          </ul>
+          <Button variant="secondary" onClick={onClose} className="w-full">Close</Button>
+        </div>
+      ) : (
       <div className="space-y-5">
-        <Section step={1} icon={Images} title="Banner pictures">
-          <p className="flex gap-2 rounded-xl bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900">
-            <Info className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
-            Add up to 3 pictures for each screen; they slide in the order shown. You crop each one before upload. Keep text and logos away from the left and right edges, where the slide arrows sit.
-          </p>
-          {PICTURES.map(({ screen, title: name, description, icon }) => {
+        <Section step={1} icon={Images} title="Banner pictures" note="up to 3 per screen; keep text and logos away from the side edges">
+          <ScreenTabs value={tab} onChange={setTab} errors={errors} counts={{ wide: kept(drafts.wide).length, tablet: kept(drafts.tablet).length, mobile: kept(drafts.mobile).length }} />
+          {PICTURES.filter((p) => p.screen === tab).map(({ screen, title: name }) => {
             const pictures: ShownPicture[] = kept(drafts[screen]).map((x) => ({ key: x.key, url: x.preview ?? x.url ?? null, canAdjust: !!x.source }));
             return (
-              <BannerPicture key={screen} screen={screen} title={name} description={description} icon={icon}
+              <BannerPicture key={screen} screen={screen} title={name}
                 required={screen === "wide"} pictures={pictures} error={errors[screen]}
                 onAdd={(f) => pick(screen, f)} onReplace={(key, f) => pick(screen, f, key)}
                 onAdjust={(key) => adjust(screen, key)} onRemove={(key) => remove(screen, key)} />
@@ -196,7 +228,7 @@ export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
         </Section>
         <Section step={2} icon={Users} title="Who sees it">
         <BannerClients allowEveryone={isAdmin} everyone={everyone} onEveryone={(value) => { setEveryone(value); setErrors((x) => ({ ...x, companyIds: "" })); }}
-          chosen={clients} onChosen={(ids) => { setClients(ids); setErrors((x) => ({ ...x, companyIds: "" })); }} known={banner?.clients} error={errors.companyIds} />
+          chosen={clients} onChosen={(ids) => { setClients(ids); setErrors((x) => ({ ...x, companyIds: "" })); }} known={banner?.clients} error={errors.companyIds} taken={taken} />
         </Section>
         <Section step={3} icon={CalendarClock} title="Details and schedule">
         <InputField label="Title (optional)" placeholder="Describes the picture for screen readers" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -212,6 +244,7 @@ export function BannerSheet({ open, banner, onClose, onSaved }: Props) {
         </Section>
         <Button onClick={() => void save()} loading={busy} className="w-full">{banner ? "Save banner" : "Add banner"}</Button>
       </div>
+      )}
     </Sheet>
     {open && cropping && <BannerCrop file={cropping.source} screen={cropping.screen} onCancel={() => setCropping(null)} onDone={cropped} />}
     </>

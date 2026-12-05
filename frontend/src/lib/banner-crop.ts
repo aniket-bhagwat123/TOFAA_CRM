@@ -2,7 +2,7 @@
 export const BANNER_SIZES = {
   wide: { width: 2156, height: 198 },
   tablet: { width: 1536, height: 512 },
-  mobile: { width: 1080, height: 540 },
+  mobile: { width: 1080, height: 216 },
 } as const;
 export type BannerScreen = keyof typeof BANNER_SIZES;
 export const MAX_PICTURES = 3; // for each screen; the server checks it too

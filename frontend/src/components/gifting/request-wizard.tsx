@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { apiClient, errorMessage } from "@/services/api-client";
 import type { PlanningOptions } from "@/types/gifting";
 import type { PeopleList, Person, PersonAddress } from "@/types/people";
-import { budgetLabel, day, GIFT_PURPOSES, GIFT_STYLES, INTERESTS, labelFrom, parseBudget, RELATIONSHIP_OPTIONS, shortDay } from "./shared";
+import { budgetLabel, cleanBudget, day, GIFT_PURPOSES, GIFT_STYLES, INTERESTS, labelFrom, parseBudget, RELATIONSHIP_OPTIONS, shortDay } from "./shared";
 import { OccasionPicker } from "./occasion-picker";
 import { RecipientPicker } from "./recipient-picker";
 
@@ -285,7 +285,7 @@ export function RequestWizard({ start, onClose, onCreated }: { start?: RequestSt
                     <DatePicker label="Required delivery date" required min={todayIso()} value={form.deliveryDate} error={errors.deliveryDate} onChange={(deliveryDate) => set({ deliveryDate })} />
                     <div className="space-y-2">
                       <InputField label="Gift budget (₹)" required={form.budgetMode === "SPECIFIC"} inputMode="decimal" disabled={form.budgetMode === "TOFAA_RECOMMEND"} value={form.budget} error={errors.budget}
-                        placeholder={form.budgetMode === "TOFAA_RECOMMEND" ? "TOFAA will recommend a budget" : "e.g. 3,000 – 5,000"} onChange={(e) => set({ budget: e.target.value })} />
+                        placeholder={form.budgetMode === "TOFAA_RECOMMEND" ? "TOFAA will recommend a budget" : "e.g. 3,000 – 5,000"} onChange={(e) => set({ budget: cleanBudget(e.target.value) })} />
                     </div>
                   </div>
                   <fieldset className="grid gap-3 rounded-2xl border border-slate-200 bg-brand-soft/30 p-5 md:grid-cols-[1fr_auto] md:items-center">

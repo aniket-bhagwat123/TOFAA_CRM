@@ -7,11 +7,14 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { cn } from "@/lib/utils";
+import type { Banner } from "@/types/people";
+import { until } from "./taken-clients";
 
 type Client = { id: string; name: string };
 type Props = {
   allowEveryone: boolean; everyone: boolean; onEveryone: (value: boolean) => void;
   chosen: string[]; onChosen: (ids: string[]) => void; known?: Client[]; error?: string;
+  taken: Map<string, Banner>; // clients another banner already covers: not offered again
 };
 
 const ROW = "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-sm text-slate-800 hover:bg-slate-50";
@@ -19,9 +22,10 @@ const CHECK = "h-4 w-4 shrink-0 rounded border-slate-300 accent-brand";
 
 /**
  * Which clients see a banner, in one dropdown of checkboxes. For an admin the first box is "All clients" (every client,
- * including ones added later); for a KAM it ticks all of their own. Only clients set up in Gifting OS are offered.
+ * including ones added later); for a KAM it ticks all of their own. Only clients set up in Gifting OS that do not have a
+ * banner yet are offered; the others are listed below with how long theirs lasts.
  */
-export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onChosen, known = [], error }: Props) {
+export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onChosen, known = [], error, taken }: Props) {
   const accounts = useApi<Client[]>("/gifting-planning/accounts");
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(300);
@@ -29,15 +33,19 @@ export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onC
   const trigger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => setOpen(false), []);
   // A client already on the banner stays listed (and can be removed) even if it is no longer linked.
-  const all = [...(accounts.data ?? []), ...known.filter((k) => accounts.data && !accounts.data.some((a) => a.id === k.id))];
+  const every = [...(accounts.data ?? []), ...known.filter((k) => accounts.data && !accounts.data.some((a) => a.id === k.id))];
+  const all = every.filter((c) => !taken.has(c.id) || chosen.includes(c.id));
+  const busy = every.filter((c) => taken.has(c.id) && !chosen.includes(c.id));
+  // "All clients" would also cover those who have a banner, so it is offered only while nobody does.
+  const allowAll = allowEveryone && (everyone || taken.size === 0);
   const shown = all.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
   const picked = everyone ? [] : all.filter((c) => chosen.includes(c.id));
-  const allTicked = allowEveryone ? everyone : all.length > 0 && all.every((c) => chosen.includes(c.id));
+  const allTicked = allowAll ? everyone : all.length > 0 && all.every((c) => chosen.includes(c.id));
   const count = chosen.length;
   const summary = everyone ? "All clients" : count ? `${count} client${count === 1 ? "" : "s"} selected` : "Select clients";
 
   function toggleAll() {
-    if (!allowEveryone) return onChosen(allTicked ? [] : all.map((c) => c.id));
+    if (!allowAll) return onChosen(allTicked ? [] : all.map((c) => c.id));
     onEveryone(!everyone);
     onChosen([]);
   }
@@ -67,9 +75,9 @@ export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onC
             : !accounts.data ? <div className="space-y-2"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-5 w-1/2" /></div>
               : (
                 <>
-                  {!search.trim() && (allowEveryone || all.length > 0) && (
+                  {!search.trim() && (allowAll || all.length > 0) && (
                     <label className={cn(ROW, "border-b border-slate-100 font-semibold")}>
-                      <input type="checkbox" checked={allTicked} onChange={toggleAll} className={CHECK} />{allowEveryone ? "All clients" : "Select all my clients"}
+                      <input type="checkbox" checked={allTicked} onChange={toggleAll} className={CHECK} />{allowAll ? "All clients" : busy.length ? "Select all pending clients" : "Select all my clients"}
                     </label>
                   )}
                   {shown.length ? (
@@ -82,7 +90,7 @@ export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onC
                         </li>
                       ))}
                     </ul>
-                  ) : <><p className="px-2 py-2 text-sm text-slate-500">{all.length ? "No client matches." : "No client of yours is set up in Gifting OS yet."}</p><DidYouMean term={search} onPick={setSearch} names={all.map((c) => c.name)} /></>}
+                  ) : <><p className="px-2 py-2 text-sm text-slate-500">{all.length ? "No client matches." : busy.length ? "Every client already has a banner." : "No client of yours is set up in Gifting OS yet."}</p><DidYouMean term={search} onPick={setSearch} names={all.map((c) => c.name)} /></>}
                 </>
               )}
         </div>
@@ -100,6 +108,14 @@ export function BannerClients({ allowEveryone, everyone, onEveryone, chosen, onC
       )}
       <p className="text-xs text-slate-500">{everyone ? "Every client sees this banner, including clients added later." : "Only the ticked clients see this banner."}</p>
       {error && <p role="alert" className="text-xs font-medium text-red-600">{error}</p>}
+      {busy.length > 0 && (
+        <details className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+          <summary className="cursor-pointer font-semibold">{busy.length} client{busy.length === 1 ? " already has" : "s already have"} a banner</summary>
+          <ul className="mt-2 max-h-36 space-y-1 overflow-y-auto">
+            {busy.map((c) => <li key={c.id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{c.name}</span><span className="shrink-0 text-slate-500">{until(taken.get(c.id)!)}</span></li>)}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

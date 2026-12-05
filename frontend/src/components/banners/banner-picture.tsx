@@ -1,5 +1,5 @@
 "use client";
-import { CheckCircle2, Crop, RefreshCw, Trash2, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Crop, RefreshCw, Trash2 } from "lucide-react";
 import { UPLOAD_ACTION as ACTION, UploadDropzone } from "@/components/ui/upload-dropzone";
 import { BANNER_SIZES, MAX_PICTURES, type BannerScreen } from "@/lib/banner-crop";
 import { cn } from "@/lib/utils";
@@ -8,28 +8,24 @@ import { cn } from "@/lib/utils";
 export type ShownPicture = { key: string; url: string | null; canAdjust: boolean };
 
 type Props = {
-  screen: BannerScreen; title: string; description: string; icon: LucideIcon; required?: boolean; pictures: ShownPicture[]; error?: string;
+  screen: BannerScreen; title: string; required?: boolean; pictures: ShownPicture[]; error?: string;
   onAdd: (file: File) => void; onReplace: (key: string, file: File) => void; onAdjust: (key: string) => void; onRemove: (key: string) => void;
 };
 
 const ACCEPT = "image/png,image/jpeg,image/webp";
 
-/** One screen's pictures in the form: which screen and size, whether one is needed, each picture and a place to add more. */
-export function BannerPicture({ screen, title, description, icon: Icon, required, pictures, error, onAdd, onReplace, onAdjust, onRemove }: Props) {
+/** One screen's pictures in the form: its size, whether one is needed, each picture and a place to add more. */
+export function BannerPicture({ screen, title, required, pictures, error, onAdd, onReplace, onAdjust, onRemove }: Props) {
   const { width, height } = BANNER_SIZES[screen];
   const count = pictures.length;
   return (
     <div className={cn("rounded-2xl border bg-white p-3.5", error ? "border-red-300" : "border-slate-200")}>
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand"><Icon className="h-5 w-5" aria-hidden="true" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
+      {/* the tab above already names the screen, so no icon, title or description here */}
+      <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", required ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500")}>{required ? "Required" : "Optional"}</span>
             {count > 0 && <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />{count} of {MAX_PICTURES} added</span>}
           </div>
-          <p className="text-xs text-slate-500">{description}</p>
-        </div>
         <span className="shrink-0 whitespace-nowrap rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold tabular-nums text-slate-600">{width} × {height}</span>
       </div>
 

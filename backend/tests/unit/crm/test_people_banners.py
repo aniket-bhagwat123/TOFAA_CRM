@@ -53,7 +53,7 @@ def test_banner_picture_is_exactly_the_cropped_size():
 
 
 def test_phone_and_tablet_pictures_have_their_own_exact_sizes():
-    assert banners.check_picture(png(1080, 540), "mobile") == ("image/png", "png")
+    assert banners.check_picture(png(1080, 216), "mobile") == ("image/png", "png")
     assert banners.check_picture(png(1536, 512), "tablet") == ("image/png", "png")
     for screen in ("mobile", "tablet"):
         with pytest.raises(AppError, match="must be"):

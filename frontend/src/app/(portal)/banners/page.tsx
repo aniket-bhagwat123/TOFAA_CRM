@@ -96,7 +96,7 @@ export default function BannersPage() {
 
       {(list.data?.length ?? 0) >= PAGE_SIZE && paged.footer} {/* one page of banners needs no pagination */}
 
-      <BannerSheet open={adding || !!editing} banner={editing} onClose={() => { setAdding(false); setEditing(null); }} onSaved={reload} />
+      <BannerSheet open={adding || !!editing} banner={editing} banners={list.data ?? []} onClose={() => { setAdding(false); setEditing(null); }} onSaved={reload} />
       <DeleteDialog open={!!removing} title="Delete this banner?" message="It disappears from the Gifting OS dashboard and its picture is removed." loading={busy === removing?.id}
         onConfirm={() => void remove()} onCancel={() => setRemoving(null)} />
     </div>

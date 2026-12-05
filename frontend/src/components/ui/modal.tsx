@@ -6,13 +6,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { cn } from "@/lib/utils";
 import { DialogHeader, type Tone } from "./dialog-header";
 
-const WIDTH = { md: "max-w-lg", "2xl": "max-w-2xl", lg: "max-w-3xl", xl: "max-w-5xl" };
+const WIDTH = { sm: "max-w-[22rem]", md: "max-w-lg", "2xl": "max-w-2xl", lg: "max-w-3xl", xl: "max-w-5xl" };
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-type Props = { open: boolean; title: string; onClose: () => void; children: ReactNode; width?: keyof typeof WIDTH; subtitle?: string; icon?: LucideIcon; tone?: Tone };
+type Props = { open: boolean; title: string; onClose: () => void; children: ReactNode; width?: keyof typeof WIDTH; subtitle?: string; icon?: LucideIcon; tone?: Tone; bare?: boolean };
 
+// `bare`: no header; the content draws its own (small confirmations). `title` still names the dialog.
 /** A dialog in the middle of the screen. It grows out of the centre and settles with a spring; reduced motion just fades. */
-export function Modal({ open, title, subtitle, icon, tone, onClose, children, width = "lg" }: Props) {
+export function Modal({ open, title, subtitle, icon, tone, onClose, children, width = "lg", bare = false }: Props) {
   const [mounted, setMounted] = useState(open);
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -55,7 +56,7 @@ export function Modal({ open, title, subtitle, icon, tone, onClose, children, wi
         className={cn("relative flex max-h-full w-full flex-col overflow-hidden rounded-3xl bg-white shadow-float", WIDTH[width])}
         style={{ opacity: 0 }}
       >
-        <DialogHeader title={title} subtitle={subtitle} icon={icon} tone={tone} onClose={onClose} className="border-b border-slate-100 px-6" />
+        {!bare && <DialogHeader title={title} subtitle={subtitle} icon={icon} tone={tone} onClose={onClose} className="border-b border-slate-100 px-6" />}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>,

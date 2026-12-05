@@ -39,6 +39,8 @@ export const shortDay = (v?: string | null) => (v ? new Date(v).toLocaleDateStri
 export const dayTime = (v: string) => `${shortDay(v)}, ${new Date(v).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
 
 /** Reads "50000", "₹50,000" or "3,00,000 - 5,00,000" as a range. Null for empty, "invalid" for bad input. */
+/** What may stay in a gift budget box: numbers, and a dash for a range. A pasted "Rs." or "to" is understood. */
+export const cleanBudget = (value: string) => value.replace(/rs\.?|inr/gi, "").replace(/to/gi, "-").replace(/[^\d.,–—-]/g, "");
 export function parseBudget(text: string): { min: number; max: number } | null | "invalid" {
   const cleaned = text.replace(/[₹,\s]/gi, "").replace(/(rs\.?|inr)/gi, "");
   if (!cleaned) return null;

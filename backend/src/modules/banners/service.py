@@ -4,7 +4,7 @@ Managed here by an admin (any banner) and by a KAM (banners for their own client
 reads the live banners of the client being viewed through the integration API, and on the CRM's OS Home. A banner is for
 every client or for chosen ones (company_ids; empty = every client), and can be scheduled (show from / until), switched
 off, ordered, and aimed at everyone (KAM + admin), only KAM, or only admin. Every banner has a wide picture of exactly
-2156 x 198, and may also have phone (1080 x 540) and tablet (1536 x 512) ones: up to 3 pictures for each screen.
+2156 x 198, and may also have phone (1080 x 216) and tablet (1536 x 512) ones: up to 3 pictures for each screen.
 Pictures live in the private "banners" bucket; the API hands out signed links.
 """
 import logging
@@ -36,7 +36,7 @@ MAX_ROWS = 500
 MAX_CLIENTS = 300
 MAX_BYTES = 5 * 1024 * 1024
 # The CRM crops every upload to the size of its screen. "wide" is required; the others are optional.
-SIZES = {"wide": (2156, 198), "mobile": (1080, 540), "tablet": (1536, 512)}
+SIZES = {"wide": (2156, 198), "mobile": (1080, 216), "tablet": (1536, 512)}
 PATHS = {"wide": "image_path", "mobile": "mobile_image_path", "tablet": "tablet_image_path"}
 URLS = {"wide": "image_url", "mobile": "mobile_image_url", "tablet": "tablet_image_url"}
 MORE = {"wide": "more_image_paths", "mobile": "more_mobile_image_paths", "tablet": "more_tablet_image_paths"}  # 2nd, 3rd
